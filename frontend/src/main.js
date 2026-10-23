@@ -95,6 +95,159 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(updateClock, 1000);
 
   // ---------------------------------------------------------------------------
+  // Freshness Bar helpers
+  // ---------------------------------------------------------------------------
+  let lastDataTimestamp = null;
+
+  function updateFreshnessBar(state, timestamp) {
+    const bar = document.getElementById('freshness-bar');
+    const textEl = document.getElementById('freshness-bar-text');
+    const ageEl = document.getElementById('freshness-bar-age');
+    if (!bar || !textEl) return;
+
+    bar.classList.remove('freshness-live', 'freshness-cached', 'freshness-offline', 'freshness-unknown');
+
+    if (state === 'live') {
+      bar.classList.add('freshness-live');
+      textEl.textContent = '● LIVE DATA — Regional hazard telemetry is current';
+    } else if (state === 'cached') {
+      bar.classList.add('freshness-cached');
+      textEl.textContent = '○ CACHED DATA — Showing last known snapshot';
+    } else if (state === 'offline') {
+      bar.classList.add('freshness-offline');
+      textEl.textContent = '✕ OFFLINE — No connection to data pipeline';
+    } else {
+      bar.classList.add('freshness-unknown');
+      textEl.textContent = 'Connecting to data pipeline...';
+    }
+
+    if (timestamp && ageEl) {
+      lastDataTimestamp = new Date(timestamp);
+      refreshAgeDisplay(ageEl);
+    }
+  }
+
+  function refreshAgeDisplay(ageEl) {
+    if (!lastDataTimestamp || !ageEl) return;
+    const diffMs = Date.now() - lastDataTimestamp.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) {
+      ageEl.textContent = 'just now';
+    } else if (diffMin < 60) {
+      ageEl.textContent = `${diffMin} min ago`;
+    } else {
+      const h = Math.floor(diffMin / 60);
+      ageEl.textContent = `${h}h ago`;
+    }
+  }
+
+  // Refresh the "X min ago" label every 30s without re-fetching
+  setInterval(() => {
+    const ageEl = document.getElementById('freshness-bar-age');
+    refreshAgeDisplay(ageEl);
+  }, 30000);
+
+  // ---------------------------------------------------------------------------
+  // Zone Banner helpers (animated traffic-light banner)
+  // ---------------------------------------------------------------------------
+  function setZoneBanner(zone) {
+    const banner = document.getElementById('zone-banner');
+    if (!banner) return;
+    banner.classList.remove('zone-banner-high', 'zone-banner-moderate', 'zone-banner-low', 'zone-banner-unknown');
+    if (zone === 'HIGH')     banner.classList.add('zone-banner-high');
+    else if (zone === 'MODERATE') banner.classList.add('zone-banner-moderate');
+    else if (zone === 'LOW') banner.classList.add('zone-banner-low');
+    else                     banner.classList.add('zone-banner-unknown');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Hazard Ticker Feed renderer
+  // ---------------------------------------------------------------------------
+  const HAZARD_TYPE_ICONS = {
+    flood: '🌊', rain: '🌧️', cyclone: '🌀', earthquake: '🏔️',
+    heatwave: '🌡️', storm: '⛈️', landslide: '⛰️'
+  };
+
+  function hazardTypeClass(type) {
+    const t = (type || '').toLowerCase();
+    for (const key of ['flood', 'rain', 'cyclone', 'earthquake', 'heatwave']) {
+      if (t.includes(key)) return key;
+    }
+    return 'default';
+  }
+
+  function timeAgo(timestamp) {
+    if (!timestamp) return 'Recent';
+    const diffMs = Date.now() - new Date(timestamp).getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'Just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const h = Math.floor(diffMin / 60);
+    return `${h}h ago`;
+  }
+
+  function renderHazardTicker(hazards) {
+    const container = document.getElementById('dashboard-hazard-summary');
+    if (!container) return;
+
+    if (!hazards || hazards.length === 0) {
+      container.innerHTML = '<p class="summary-empty">No active hazard events reported in current regional window.</p>';
+      return;
+    }
+
+    container.innerHTML = hazards.slice(0, 5).map((h, i) => {
+      const typeClass = hazardTypeClass(h.hazard_type);
+      const icon = HAZARD_TYPE_ICONS[typeClass] || '⚡';
+      const displayType = (h.hazard_type || 'Hazard').toUpperCase();
+      const source = h.source || 'feed';
+      const ago = timeAgo(h.timestamp || h.created_at);
+      return `
+        <div class="hazard-ticker-item" style="animation-delay: ${i * 0.07}s">
+          <span class="ticker-dot ${typeClass}"></span>
+          <span class="ticker-type-icon">${icon}</span>
+          <div class="ticker-body">
+            <span class="ticker-type">${displayType}</span>
+            <span class="ticker-source">${source}</span>
+          </div>
+          <span class="ticker-time">${ago}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Font Size Adjuster (3 levels: sm → md → lg)
+  // ---------------------------------------------------------------------------
+  const FONT_LEVELS = ['font-sm', 'font-md', 'font-lg'];
+  let fontLevel = 1; // default = md
+
+  function applyFontSize() {
+    const app = document.getElementById('app');
+    if (!app) return;
+    app.classList.remove(...FONT_LEVELS);
+    app.classList.add(FONT_LEVELS[fontLevel]);
+
+    // Update dot indicators
+    const dots = document.querySelectorAll('.fdot');
+    dots.forEach((d, i) => d.classList.toggle('active', i <= fontLevel));
+
+    // Update button states
+    const smaller = document.getElementById('btn-font-smaller');
+    const larger  = document.getElementById('btn-font-larger');
+    if (smaller) smaller.disabled = fontLevel === 0;
+    if (larger)  larger.disabled  = fontLevel === FONT_LEVELS.length - 1;
+  }
+
+  document.getElementById('btn-font-smaller')?.addEventListener('click', () => {
+    if (fontLevel > 0) { fontLevel--; applyFontSize(); }
+  });
+  document.getElementById('btn-font-larger')?.addEventListener('click', () => {
+    if (fontLevel < FONT_LEVELS.length - 1) { fontLevel++; applyFontSize(); }
+  });
+
+  applyFontSize(); // apply default on load
+
+  // ---------------------------------------------------------------------------
   // Tab Navigation Handling
   // ---------------------------------------------------------------------------
   function switchTab(target) {
@@ -199,6 +352,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (sosBtnHint) sosBtnHint.textContent = 'Location or Zone Unverified';
     }
+
+    // Update animated traffic-light banner
+    setZoneBanner(currentZone);
 
     if (zoneScoreText) {
       zoneScoreText.textContent = typeof currentSeverityScore === 'number' ? currentSeverityScore.toFixed(1) : '—';
@@ -339,7 +495,7 @@ document.addEventListener('DOMContentLoaded', () => {
         })
       ]);
 
-      // Telemetry status badge in header
+      // Telemetry status badge in header + freshness bar
       const statusPill = document.getElementById('connection-status');
       const statusText = document.getElementById('status-text');
       if (hazardPayload) {
@@ -347,32 +503,24 @@ document.addEventListener('DOMContentLoaded', () => {
           if (hazardPayload.is_live) {
             statusPill.className = 'system-status live';
             statusText.textContent = 'LIVE DATA';
+            updateFreshnessBar('live', hazardPayload.cached_at || new Date().toISOString());
           } else {
             statusPill.className = 'system-status cached';
             statusText.textContent = 'CACHED DATA';
+            updateFreshnessBar('cached', hazardPayload.cached_at);
           }
         }
       } else if (statusPill && statusText) {
         statusPill.className = 'system-status offline';
         statusText.textContent = 'OFFLINE';
+        updateFreshnessBar('offline', null);
       }
 
       const hazards = hazardPayload?.hazards ?? [];
       console.log(`Loaded ${hazards.length} hazard records.`);
 
-      // Update dashboard hazard summary list
-      if (dashboardHazardSummary) {
-        if (hazards.length > 0) {
-          dashboardHazardSummary.innerHTML = hazards.slice(0, 4).map(h => `
-            <div class="summary-item">
-              <span><strong>${(h.hazard_type || 'Hazard').toUpperCase()}</strong> (${h.source || 'feed'})</span>
-              <span style="color: #94a3b8; font-size: 0.75rem;">${h.timestamp ? new Date(h.timestamp).toLocaleTimeString() : 'Recent'}</span>
-            </div>
-          `).join('');
-        } else {
-          dashboardHazardSummary.innerHTML = '<p class="summary-empty">No active hazard events reported in current regional window.</p>';
-        }
-      }
+      // Render ticker-style hazard feed
+      renderHazardTicker(hazards);
 
       renderHazardMarkers(mapInstance, hazards, (selectedHazard) => {
         if (typeof selectedHazard?.latitude === 'number' && typeof selectedHazard?.longitude === 'number') {

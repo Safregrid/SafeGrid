@@ -1534,6 +1534,450 @@ html, body {
 }
 
 /* ==========================================================================
+   Freshness Bar — prominent data-age strip at top of Home view
+   ========================================================================== */
+
+.freshness-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 1.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  transition: background 0.4s ease, border-color 0.4s ease;
+}
+
+.freshness-bar.freshness-live {
+  background: rgba(16, 185, 129, 0.1);
+  border-bottom-color: rgba(16, 185, 129, 0.3);
+  color: #34d399;
+}
+
+.freshness-bar.freshness-cached {
+  background: rgba(245, 158, 11, 0.1);
+  border-bottom-color: rgba(245, 158, 11, 0.25);
+  color: #fbbf24;
+}
+
+.freshness-bar.freshness-offline {
+  background: rgba(100, 116, 139, 0.12);
+  border-bottom-color: rgba(100, 116, 139, 0.25);
+  color: #94a3b8;
+}
+
+.freshness-bar.freshness-unknown {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.freshness-bar-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+  animation: freshnessPulse 2.5s infinite;
+}
+
+.freshness-bar.freshness-unknown .freshness-bar-dot {
+  animation: none;
+  opacity: 0.4;
+}
+
+@keyframes freshnessPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.freshness-bar-age {
+  margin-left: auto;
+  opacity: 0.7;
+  font-size: 0.68rem;
+}
+
+/* ==========================================================================
+   Zone Banner — Full-width traffic-light stripe with animated gradient bg
+   ========================================================================== */
+
+.zone-banner {
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  padding: 1rem 1.4rem;
+  transition: background 0.5s ease, box-shadow 0.5s ease;
+  margin: -1.4rem -1.4rem 0;  /* bleed to card edges */
+}
+
+.zone-banner-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.zone-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.zone-banner-unknown {
+  background: linear-gradient(100deg, #1a1d27 0%, #111318 100%);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.zone-banner-high {
+  background: linear-gradient(100deg, rgba(239,68,68,0.22) 0%, rgba(185,28,28,0.12) 100%);
+  border-bottom: 1px solid rgba(239,68,68,0.4);
+  animation: zonePulseHigh 3s ease-in-out infinite;
+  box-shadow: 0 4px 24px rgba(239,68,68,0.15);
+}
+
+@keyframes zonePulseHigh {
+  0%, 100% { box-shadow: 0 4px 24px rgba(239,68,68,0.15); }
+  50%       { box-shadow: 0 4px 40px rgba(239,68,68,0.35); }
+}
+
+.zone-banner-moderate {
+  background: linear-gradient(100deg, rgba(245,158,11,0.18) 0%, rgba(180,110,0,0.10) 100%);
+  border-bottom: 1px solid rgba(245,158,11,0.35);
+}
+
+.zone-banner-low {
+  background: linear-gradient(100deg, rgba(16,185,129,0.15) 0%, rgba(6,95,70,0.10) 100%);
+  border-bottom: 1px solid rgba(16,185,129,0.3);
+}
+
+/* Zone card outer shell — remove old top padding since banner takes over */
+.zone-card {
+  padding-top: 0 !important;
+  overflow: hidden;
+}
+
+.zone-meaning-wrap {
+  padding: 0.75rem 0;
+}
+
+/* Bigger zone icon in the banner */
+.zone-icon-ring {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-full);
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: box-shadow 0.4s ease;
+}
+
+.zone-banner-high .zone-icon-ring {
+  box-shadow: 0 0 20px rgba(239,68,68,0.6);
+  border-color: rgba(239,68,68,0.5);
+}
+
+.zone-banner-moderate .zone-icon-ring {
+  box-shadow: 0 0 16px rgba(245,158,11,0.5);
+  border-color: rgba(245,158,11,0.4);
+}
+
+.zone-banner-low .zone-icon-ring {
+  box-shadow: 0 0 14px rgba(16,185,129,0.4);
+  border-color: rgba(16,185,129,0.35);
+}
+
+.zone-big-icon {
+  font-size: 2rem;
+  line-height: 1;
+  transition: transform 0.3s ease;
+}
+
+.zone-banner-high .zone-big-icon {
+  animation: iconBounceHigh 2.5s ease-in-out infinite;
+}
+
+@keyframes iconBounceHigh {
+  0%, 100% { transform: scale(1); }
+  50%       { transform: scale(1.12); }
+}
+
+.zone-title {
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.zone-title-sub {
+  font-size: 0.7rem;
+  color: rgba(255,255,255,0.5);
+  margin-top: 3px;
+  letter-spacing: 0.3px;
+  font-family: var(--font-mono);
+}
+
+/* ==========================================================================
+   Hazard Ticker Feed — styled rows with coloured dot + type + time-ago
+   ========================================================================== */
+
+.hazard-ticker-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.65rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  animation: tickerFadeIn 0.35s ease-out both;
+  transition: background var(--transition-fast);
+}
+
+.hazard-ticker-item:hover {
+  background: var(--bg-card-hover);
+}
+
+@keyframes tickerFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.ticker-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ticker-dot.flood     { background: #3b82f6; box-shadow: 0 0 6px rgba(59,130,246,0.7); }
+.ticker-dot.rain      { background: #06b6d4; box-shadow: 0 0 6px rgba(6,182,212,0.7); }
+.ticker-dot.cyclone   { background: #8b5cf6; box-shadow: 0 0 6px rgba(139,92,246,0.7); }
+.ticker-dot.earthquake{ background: #f97316; box-shadow: 0 0 6px rgba(249,115,22,0.7); }
+.ticker-dot.heatwave  { background: #ef4444; box-shadow: 0 0 6px rgba(239,68,68,0.7); }
+.ticker-dot.default   { background: var(--accent-cyan); box-shadow: 0 0 6px rgba(0,229,255,0.5); }
+
+.ticker-type-icon {
+  font-size: 0.9rem;
+  flex-shrink: 0;
+  width: 18px;
+  text-align: center;
+}
+
+.ticker-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ticker-type {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ticker-source {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.ticker-time {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Micro-animations: card fade-slide in on load
+   ========================================================================== */
+
+.dashboard-col-primary,
+.dashboard-col-secondary {
+  animation: colSlideIn 0.4s ease-out both;
+}
+
+.dashboard-col-secondary {
+  animation-delay: 0.1s;
+}
+
+@keyframes colSlideIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.zone-card,
+.summary-card,
+.academic-disclaimer-card {
+  animation: cardFadeIn 0.45s ease-out both;
+}
+
+.summary-card { animation-delay: 0.15s; }
+.academic-disclaimer-card { animation-delay: 0.2s; }
+
+@keyframes cardFadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Pulsing glow on HIGH status badge */
+.badge-pill.live {
+  animation: liveGlow 2s ease-in-out infinite;
+}
+
+@keyframes liveGlow {
+  0%, 100% { box-shadow: none; }
+  50%       { box-shadow: 0 0 10px rgba(16,185,129,0.5); }
+}
+
+/* ==========================================================================
+   Font Size Adjuster — accessible 3-step scaler
+   ========================================================================== */
+
+.font-size-adjuster {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  justify-content: center;
+  padding: 0.6rem 1rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  user-select: none;
+}
+
+.font-size-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  flex: 1;
+}
+
+.font-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-active);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  min-width: 40px;
+  min-height: 36px;
+}
+
+.font-btn:hover {
+  background: var(--accent-cyan);
+  color: #000;
+  border-color: var(--accent-cyan);
+}
+
+.font-size-dots {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.fdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-active);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.fdot.active {
+  background: var(--accent-cyan);
+  transform: scale(1.2);
+}
+
+/* Font scale classes applied to #app */
+#app.font-sm  { font-size: 14px; }
+#app.font-md  { font-size: 16px; }   /* default */
+#app.font-lg  { font-size: 18px; }
+
+/* ==========================================================================
+   Better Mobile Spacing — larger tap targets, breathing room
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  .freshness-bar {
+    padding: 0.5rem 1rem;
+  }
+
+  .zone-banner {
+    padding: 1.1rem 1rem;
+    margin: -1.4rem -1rem 0;
+  }
+
+  .zone-title {
+    font-size: 1.25rem;
+  }
+
+  .zone-meaning {
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+
+  .zone-meta-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+
+  .zone-meta-grid .meta-item:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .zone-card-actions {
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .action-btn-primary,
+  .action-btn-secondary {
+    width: 100%;
+    padding: 0.85rem 1rem;
+    font-size: 0.95rem;
+    min-height: 48px;
+  }
+
+  .counter-card {
+    padding: 1rem 0.5rem;
+  }
+
+  .counter-num {
+    font-size: 1.7rem;
+  }
+
+  .hazard-ticker-item {
+    padding: 0.65rem 0.75rem;
+    min-height: 44px;
+  }
+
+  .bnav-item {
+    min-height: 52px;
+    padding: 0.5rem 0.4rem;
+  }
+
+  .font-size-adjuster {
+    margin-top: 0.5rem;
+  }
+}
+
+/* ==========================================================================
    Responsive Adaptations: Widescreen Laptop vs Phone Mode
    ========================================================================== */
 

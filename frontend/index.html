@@ -82,29 +82,43 @@
       <main class="main-content">
         <!-- VIEW 1: HOME DASHBOARD (Default) -->
         <section id="view-home" class="dashboard-view active" aria-labelledby="tab-home">
+
+          <!-- Freshness Bar: prominent data-age strip at very top of dashboard -->
+          <div id="freshness-bar" class="freshness-bar freshness-unknown">
+            <span class="freshness-bar-dot"></span>
+            <span id="freshness-bar-text">Connecting to data pipeline...</span>
+            <span id="freshness-bar-age" class="freshness-bar-age"></span>
+          </div>
+
           <div class="dashboard-grid-layout">
             <!-- Left Column: Primary User Risk Card & Academic Notice -->
             <div class="dashboard-col-primary">
-              <!-- Big Area Status Card -->
+
+              <!-- Big Area Status Card: animated gradient + traffic-light banner -->
               <div id="user-zone-card" class="zone-card zone-unknown">
-                <div class="zone-card-header">
-                  <div class="zone-tag-wrap">
-                    <span class="zone-tag-prefix">ASSESSED REGION</span>
-                    <span class="zone-tag-indicator"></span>
+
+                <!-- Zone Card Top Banner (traffic-light full-width stripe) -->
+                <div id="zone-banner" class="zone-banner zone-banner-unknown">
+                  <div class="zone-banner-inner">
+                    <div class="zone-banner-left">
+                      <div class="zone-icon-ring">
+                        <span id="zone-icon" class="zone-big-icon">⚪</span>
+                      </div>
+                      <div class="zone-title-content">
+                        <h2 id="zone-title" class="zone-title">ZONE UNKNOWN</h2>
+                        <p class="zone-title-sub">Your assessed hazard classification</p>
+                      </div>
+                    </div>
+                    <span id="zone-freshness-pill" class="badge-pill cached">
+                      <span class="status-dot"></span>
+                      <span id="zone-freshness-text">Detecting...</span>
+                    </span>
                   </div>
-                  <span id="zone-freshness-pill" class="badge-pill cached">
-                    <span class="status-dot"></span> <span id="zone-freshness-text">Detecting...</span>
-                  </span>
                 </div>
 
-                <div class="zone-headline">
-                  <div class="zone-icon-ring">
-                    <span id="zone-icon" class="zone-big-icon">⚪</span>
-                  </div>
-                  <div class="zone-title-content">
-                    <h2 id="zone-title" class="zone-title">ZONE UNKNOWN</h2>
-                    <p id="zone-meaning" class="zone-meaning">Requesting GPS to assess regional hazard risk...</p>
-                  </div>
+                <!-- Zone meaning paragraph -->
+                <div class="zone-meaning-wrap">
+                  <p id="zone-meaning" class="zone-meaning">Requesting GPS to assess regional hazard risk...</p>
                 </div>
 
                 <!-- Location & Assessment Metadata Grid -->
@@ -152,7 +166,7 @@
                   </svg>
                 </div>
                 <div class="disclaimer-text">
-                  <strong>Academic Prototype Notice:</strong> SafeGrid is an academic research platform and is NOT a certified emergency dispatch service. 
+                  <strong>Academic Prototype Notice:</strong> SafeGrid is an academic research platform and is NOT a certified emergency dispatch service.
                   <span class="disclaimer-highlight">A "LOW" zone does NOT imply safe.</span> In emergency situations, always rely on official guidance from the National Disaster Management Authority (NDMA) and civil defence.
                 </div>
               </div>
@@ -167,7 +181,7 @@
                   <span class="card-badge">Open-Meteo & IMD</span>
                 </div>
                 <p class="card-subtext">Active scored grid cells and weather events registered in the regional backend:</p>
-                
+
                 <div class="threat-counters">
                   <div class="counter-card high">
                     <span class="counter-num" id="count-high">0</span>
@@ -188,6 +202,7 @@
                     <span>ACTIVE HAZARDS TELEMETRY</span>
                     <span class="feed-pulse"></span>
                   </div>
+                  <!-- Ticker-style hazard feed rendered by main.js -->
                   <div id="dashboard-hazard-summary" class="hazard-summary-list">
                     <p class="summary-empty">Connecting to backend hazard pipeline...</p>
                   </div>
@@ -220,6 +235,18 @@
                     <small>Official protocols & Print / PDF</small>
                   </div>
                 </button>
+              </div>
+
+              <!-- Font Size Adjuster (bottom of right column) -->
+              <div class="font-size-adjuster">
+                <span class="font-size-label">Text Size</span>
+                <button id="btn-font-smaller" class="font-btn" type="button" aria-label="Decrease font size">A−</button>
+                <div id="font-size-indicator" class="font-size-dots">
+                  <span class="fdot active"></span>
+                  <span class="fdot active"></span>
+                  <span class="fdot"></span>
+                </div>
+                <button id="btn-font-larger" class="font-btn" type="button" aria-label="Increase font size">A+</button>
               </div>
             </div>
           </div>
