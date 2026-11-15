@@ -152,8 +152,16 @@ class OpenMeteoClient:
         chunk: list[tuple[str, float, float]],
         *,
         forecast_days: int | None = None,
+        extra_params: dict[str, Any] | None = None,
     ) -> list[DataRecord]:
-        """One batched Open-Meteo call covering up to MAX_LOCATIONS_PER_REQUEST cells."""
+        """
+        One batched Open-Meteo call covering up to MAX_LOCATIONS_PER_REQUEST cells.
+
+        `extra_params` is merged into the request parameters last. It exists so
+        that a subclass pointing at a different Open-Meteo endpoint (the archive
+        API wants start_date/end_date instead of forecast_days) can reuse this
+        method rather than copy it.
+        """
         params = {
             "latitude": ",".join(str(lat) for _, lat, _ in chunk),
             "longitude": ",".join(str(lon) for _, _, lon in chunk),
@@ -171,6 +179,9 @@ class OpenMeteoClient:
 
         if forecast_days is not None:
             params["forecast_days"] = forecast_days
+
+        if extra_params:
+            params.update(extra_params)
 
         try:
             async with httpx.AsyncClient() as client:
