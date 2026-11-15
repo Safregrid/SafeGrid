@@ -9,13 +9,14 @@ import math
 
 import pytest
 
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.ingestion.grid_run import region_from_settings, spec_from_settings
 from app.ingestion.region import KM_PER_DEGREE_LAT, region_around
 from app.risk.grid import cell_id_at
 from app.risk.rain_grid import cell_requests
 
 SIRSI = (14.6219, 74.8818)  # Uttara Kannada district, Karnataka
+GOKAK = (16.17, 74.82)
 
 
 def test_the_box_spans_twice_the_radius_in_latitude():
@@ -149,3 +150,38 @@ def test_math_sanity_one_degree_is_about_111_km():
     """The constant the whole radius scheme rests on."""
     assert KM_PER_DEGREE_LAT == pytest.approx(111.32, abs=0.01)
     assert math.isclose(40075.0 / 360.0, KM_PER_DEGREE_LAT)
+
+
+# --- the committed pilot -------------------------------------------------------
+
+
+def test_the_committed_pilot_default_is_gokak():
+    """
+    The pilot is config, not code, so the *committed default* is asserted here.
+
+    This reads the class defaults rather than the live settings, so a
+    developer's local `.env` (which may point somewhere else) can neither make
+    this pass nor fail. It is the tripwire for repointing the pilot: the region
+    decides which village every screenshot, report and backtest describes.
+    """
+    fields = Settings.model_fields
+
+    assert fields["grid_region_name"].default == "gokak-pilot"
+    assert fields["grid_center_lat"].default == pytest.approx(GOKAK[0])
+    assert fields["grid_center_lon"].default == pytest.approx(GOKAK[1])
+    assert fields["grid_radius_km"].default == pytest.approx(20.0)
+
+
+def test_the_committed_pilot_region_contains_gokak_town(monkeypatch):
+    """The configured region must actually cover the village it is named after."""
+    monkeypatch.setattr(settings, "grid_center_lat", GOKAK[0])
+    monkeypatch.setattr(settings, "grid_center_lon", GOKAK[1])
+    monkeypatch.setattr(settings, "grid_radius_km", 20.0)
+
+    region = region_from_settings()
+
+    assert region.name == "gokak-pilot"
+    assert region.contains(*GOKAK)
+    # 20 km of square cells at 0.1 deg is about 25 cells (5 x 5), not one point.
+    assert len(list(cell_requests(spec_from_settings(), region))) == 25
+

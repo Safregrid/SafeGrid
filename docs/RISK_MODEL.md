@@ -188,8 +188,15 @@ location can be answered instantly from a snapshot.
   polygon, and `computed_at`. The **user-facing answer returns all four** —
   `risk_level` + `severity_score` + cell polygon + `computed_at` — and leaves it to the
   caller/UI to decide whether to display the score.
+- **The pilot region is Gokak** (Belagavi district, Karnataka) — a confirmed decision as of
+  2026-11-15, no longer a working assumption. The configured default is a **20 km coverage
+  radius around Gokak town (16.17, 74.82)**, giving about 25 cells at 0.1°. The Ghataprabha
+  river runs through it, KSDMA lists it as a Very High flood-risk area, and it has
+  documented floods (2019, 2020, 2023) so the model can be checked against something that
+  actually happened (§ 8). The bounding box in config remains only as a fallback for when
+  the centre is unset.
 - **How the region is chosen.** The region is config, not a place, and a user supplies no
-  bounding box. A granted location is turned into one two ways: an explicit box, or a
+  bounding box. A granted location is turned into one of two ways: an explicit box, or a
   **declared radius** around the point (`region_around(lat, lon, radius_km)`, Person 1).
   The radius is a **coverage** parameter, not a risk threshold — it decides what we look
   at, never how dangerous something is — and the centre wins over the box when both are
