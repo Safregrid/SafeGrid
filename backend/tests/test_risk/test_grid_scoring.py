@@ -38,7 +38,8 @@ def test_cell_requests_covers_region_with_centers():
         assert cell_id == _cell_id(lat, lon)
 
 
-def test_peak_hour_is_the_wettest_sample():
+def test_accumulation_uses_total_over_window():
+    """Demo default: 24h accumulation (IMD §3.2), not peak hour."""
     cell_id = _cell_id(12.05, 77.05)
     forecast = CellForecast(
         cell_id=cell_id,
@@ -50,8 +51,8 @@ def test_peak_hour_is_the_wettest_sample():
     )
     snapshot = score_grid(SPEC, [forecast], window_hours=24, generated_at="2026-10-15T00:00:00Z")
     cell = snapshot.cells[cell_id]
-    assert cell.precipitation_mm == 25.0
-    assert cell.risk_level == "HIGH"
+    assert cell.precipitation_mm == 30.0  # 2 + 25 + 3
+    assert cell.risk_level == "MODERATE"  # 30mm / 24h is IMD Moderate (15.5-64.4)
     assert snapshot.generated_at == "2026-10-15T00:00:00Z"
     assert snapshot.window_hours == 24
     assert snapshot.spec_label == "0.1"
@@ -65,8 +66,8 @@ def test_window_hours_limits_which_samples_count():
     )
     near = score_grid(SPEC, [forecast], window_hours=1, generated_at="t")
     far = score_grid(SPEC, [forecast], window_hours=2, generated_at="t")
-    assert near.cells[cell_id].risk_level == "LOW"
-    assert far.cells[cell_id].risk_level == "HIGH"
+    assert near.cells[cell_id].risk_level == "LOW"      # 2mm / 1h
+    assert far.cells[cell_id].risk_level == "MODERATE"  # 27mm accumulated / 2h window
 
 
 def test_cell_without_samples_is_omitted():

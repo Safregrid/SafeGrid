@@ -2,20 +2,28 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app.db import init_db, save_data_record
+from app.db import get_data_record as _get_data_record, init_db, list_data_records as _list_data_records, save_data_record
+from app.db.session import Database
 from app.main import app
 from app.models.data import DataRecord
 from app.models.hazard import GeoPoint
 
 
 @pytest.fixture
-def client():
+def db(tmp_path):
+    database = Database(db_path=tmp_path / "data_api_test.db")
+    init_db(database=database)
+    return database
+
+
+@pytest.fixture
+def client(db, monkeypatch):
+    monkeypatch.setattr("app.api.data.list_data_records", lambda limit=50: _list_data_records(limit=limit, database=db))
+    monkeypatch.setattr("app.api.data.get_data_record", lambda record_id: _get_data_record(record_id, database=db))
     return TestClient(app)
 
 
-def test_read_data_records(client):
-    init_db()
-
+def test_read_data_records(client, db):
     record = DataRecord(
         id="open-meteo:10.0:20.0:2026-10-09T12:00",
         data_type="weather",
@@ -26,7 +34,7 @@ def test_read_data_records(client):
         probability=20.0,
         specific_data={"precipitation_mm": 5.0},
     )
-    save_data_record(record)
+    save_data_record(record, database=db)
 
     response = client.get("/api/data")
     assert response.status_code == 200
