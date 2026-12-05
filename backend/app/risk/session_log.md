@@ -10,10 +10,10 @@
 
 ## Current State (quick reference)
 
-- **Last updated:** 2026-10-20 (EOD — integration verification day)
-- **Branch:** `feature/risk-engine` — **pushed and in sync** with `origin/feature/risk-engine` (0 ahead / 0 behind). Head: `e33f008` "serve any point we have a scored cell for". **2026-10-20:** fast-forward merged `origin/feature/data-ingestion` (17 commits, bringing in P1 + P4 + P3 work) and pushed (`7a3b533..e33f008`).
+- **Last updated:** 2026-12-05 (merged `origin/main` — Civic Rescue UI; frontend conflicts resolved)
+- **Branch:** `feature/risk-engine` — **not pushed**. Head: merge `843ad6a` "Merge remote-tracking branch 'origin/main' into feature/risk-engine" plus this `session_log.md` follow-up commit. **12 ahead / 0 behind** `origin/main`; **15 ahead / 0 behind** `origin/feature/risk-engine` (last pushed `2257c03`). **2026-12-05:** merged `origin/main` (`8371056`) and resolved the three frontend UI conflicts to main's Civic Rescue UI (see today's entry).
 - **Subsystem:** `backend/app/risk/` (rainfall engine implemented; geometry toolkit (circles = earthquake-only); grid toolkit + regional scoring added; rain affected-area now grid-based; earthquake spec'd, not coded)
-- **Working tree (2026-10-20):** one uncommitted change — `backend/app/risk/classifier.py` (stale-TODO comment fix, see today's entry). Scratch files still untracked: `.opencode/`, `opencode.json`, `test.py`, `test1.py` (left alone on purpose).
+- **Working tree (2026-12-05):** clean. Untracked scratch left alone on purpose: `.opencode/`, `opencode.json`, `test.py`, `test1.py`, `SafeGrid_Community_Project_Synopsis.{docx,pdf}`.
   - Standing permission (2026-10-11): Person 2 grants commit/push of `session_log.md` at will — **this file only**.
 - **Blocker 2 CLOSED (Person 1, `dc525cb`):** `/api/risk-zones` implemented (`backend/app/api/risk_zones.py`) + registered in `main.py`; `list_hazards_with_risk()` → GeoJSON `FeatureCollection`; 3 API tests (`tests/test_api/test_risk_zones_api.py`). `is_live` hardcoded `False` (honest default until P4 freshness lands).
 - **`docs/RISK_MODEL.md` is now Person 1's v2 framework** (Risk = Hazard × Exposure × Vulnerability, phases P0–P4) with Person 2's earthquake spec retained as **§ 12**.
@@ -21,9 +21,9 @@
 - **Regional grid (Person 2, 2026-10-15, in `06ccb1a`):** `grid.py` + `rain_grid.py` + 24 tests; `pytest`: **42 passed**. Region-agnostic config grid → precomputed snapshot → point lookup; out-of-grid ≠ LOW; user-facing output = level + cell polygon + `computed_at`. Spec in `docs/RISK_MODEL.md` § 4.1.
 - **Rain → grid geometry (Person 2, 2026-10-15, in `06ccb1a`):** `rain.py` affected area is now the **grid cell** (square) containing the hazard location, not a severity-fabricated circle; `compute_rainfall_polygon` **deleted** (circles reserved for earthquake). +10 `rain.py` engine tests (backlog **#1 done**). `pytest`: **52 passed**.
 - **Rain.py cleanup #6 + #9 (Person 2, 2026-10-15, in `06ccb1a`):** **#9** docstring threshold tables replaced with a pointer to `RISK_MODEL.md` § 3/§ 5 (safety rule kept inline); **#6** fail loud on missing hazard `id`/coordinates (no `"open-meteo:unknown"`, no `(0, 0)`), `source` fallback **kept** (Open-Meteo is SafeGrid's sole source). +5 tests. `pytest`: **57 passed**. **#4 deferred** by P2 (CLI stays in `rain.py`).
-- **Branch vs `main`:** `origin/main` merged into `feature/risk-engine` earlier (`11ffb82`). Local `main` = `7362ac7` = `origin/main`.
-- **Next up:** 🟢 integration is green for the all-four-people test (see 2026-10-20). Remaining, not Person 2's: (a) P3 wire `fetchRiskAtPoint()` + a call site in `client.js` (point-lookup feature is dead without it); (b) SW falls back to cache only on network throw, not on non-OK (503) responses; (c) `is_live` stamped on cached risk-zones collection, map reads it per-feature; backend hardcodes `is_live:false` on zones. Person 2 backlog unchanged: rain.py **#4** (move `main()` CLI to `backend/scripts/`) pending; **#6/#9 done**; **#2 accepted as a documented limitation**; **#8 obsolete**. Earthquake: RISK_MODEL § 12 drafted; **pick the GMPE** then build `earthquake.py`.
-- **Open Person 2 task:** commit the `classifier.py` comment fix (uncommitted as of EOD 2026-10-20).
+- **Branch vs `main`:** `origin/main` (`8371056`, Civic Rescue UI via PR #6) merged into `feature/risk-engine` at `843ad6a` (merge base `7aeaf2c`). Local `main` is stale at `7362ac7`; use `origin/main`.
+- **Next up:** open a PR from `feature/risk-engine` → `main` (diff vs main is backend/docs only — see 2026-12-05). CI gates: backend `pytest` + frontend `npm run build`. Person 2 backlog unchanged: rain.py **#4** (move `main()` CLI to `backend/scripts/`) pending; **#2 accepted as a documented limitation**; **#8 obsolete**. Earthquake: RISK_MODEL § 12 drafted; **pick the GMPE** then build `earthquake.py`.
+- **Open Person 2 task:** none — the `classifier.py` comment fix is committed (`2257c03`).
 - **Reminder:** send the short WhatsApp summary to the team (architecture proposal drafted 2026-10-12, pending their input).
 
 ### Cross-team status (as of 2026-10-20)
@@ -32,7 +32,7 @@
 |---|---|---|---|
 | P1 Rajat (backend/ingestion) | `feature/data-ingestion` | yes (merged 2026-10-20) | `/api/risk` point lookup, `run_grid()` pipeline, startup grid refresh |
 | P4 Syed (database/offline) | `feature/database` | yes (relayed via data-ingestion) | grid-cell storage, `/api/hazards` offline cache, IndexedDB + SW, DB contract tests |
-| P3 Suchith (frontend/map) | `feature/frontend-maplibre-ui` | yes (relayed via database) | MapLibre UI; ⚠️ missing `fetchRiskAtPoint()` in `client.js` |
+| P3 Suchith (frontend/map) | `feature/frontend-maplibre-ui` | yes (relayed via database) | MapLibre/tactical UI — **superseded by `main`'s Civic Rescue UI** (PR #6), which now wins in this branch |
 
 ### Changes that affect Person 2 (2026-10-20 merge)
 
@@ -51,6 +51,48 @@
 - Flow is now: `DataRecord (raw) → identify_hazard() → Hazard → classify() → RiskResult`.
 - `Hazard.probability` redefined as **0–100%**.
 - **Gap:** Open-Meteo ingestion emits `data_type="weather"`; `identify_hazard` sets `hazard_type="weather"`, but `classify()` only accepts `"rainfall"` → `NotImplementedError` on the real pipeline.
+
+---
+
+## 2026-12-05 — Merge `origin/main` (Civic Rescue UI) before opening PR
+
+**Theme:** bring `feature/risk-engine` up to date with `main` so it can open a clean PR. No new Person 2 engine code; one frontend conflict-resolution decision + verification.
+
+### State coming in
+
+- `feature/risk-engine` head `6250791`; merge base with `origin/main` was `7aeaf2c`.
+- `origin/main` had advanced to `8371056` — **2 commits** past the base: `35bec58` "feat(frontend): replace dashboard with Civic Rescue UI and point-risk map flow" and merge `8371056` (PR #6, `afroz05102006-pixel/feature/civic-rescue-ui`).
+- Local `main` was stale at `7362ac7`; compared against `origin/main`.
+
+### Merge + frontend conflict resolution
+
+- `git merge origin/main` → conflicts in `frontend/index.html`, `frontend/src/main.js`, `frontend/src/style.css`. `frontend/src/map/index.js` auto-merged.
+- **Cause:** two incompatible frontend redesigns — our NERV/"tactical" UI (`9ffa36a`) vs main's Civic Rescue UI (`35bec58`). Not line-mergeable into a working app.
+- **Decision (per AGENTS.md ownership boundaries — `frontend/` is a separate owner):** resolve all three conflicted files to **`origin/main`'s Civic Rescue UI** (`--theirs`), keep our backend risk-engine work. The branch's tactical frontend is now identical to `main`'s, so the PR does **not** touch/revert the frontend.
+- Merge committed `843ad6a` (the merge itself changed only the 4 frontend files).
+
+### Verification
+
+- `git diff origin/main HEAD -- frontend/` → **empty** (frontend byte-identical to `main`).
+- Frontend `npm run build` → **OK** (Vite build + PWA injectManifest; only the pre-existing >500 kB chunk warning).
+- Backend tests **not** run locally (no venv); CI runs `pytest` on the PR.
+
+### Net PR content vs `origin/main`
+
+- **Backend/docs only**, 12 files, ~`+640/−30`: `backend/app/api/risk.py`, `core/config.py`, `ingestion/grid_run.py`, `risk/classifier.py`, `risk/session_log.md`, `tests/conftest.py`, `tests/test_api/test_risk_api.py`, `tests/test_ingestion/test_grid_run.py`, `docs/{API,ARCHITECTURE,OFFLINE,RISK_MODEL}.md`.
+- Headline features from the 11 commits: score unscored grid squares on demand in `GET /api/risk` (`d82bd5a`); re-score stale cells on demand + de-duplicate concurrent refreshes (`ce7190b`); plus tests and docs.
+- Older frontend follow-ups recorded on 2026-10-20 (`fetchRiskAtPoint`, SW non-OK fallback, per-feature `is_live`) applied to the tactical UI and are **moot for this branch** now that `main`'s Civic Rescue UI wins.
+
+### Git state (EOD)
+
+- Merge commit `843ad6a`, with this `session_log.md` follow-up commit on the tip; **12 ahead / 0 behind** `origin/main`; **15 ahead / 0 behind** `origin/feature/risk-engine` (last pushed `2257c03`) — **not pushed**.
+- Working tree **clean**; untracked scratch left alone: `.opencode/`, `opencode.json`, `test.py`, `test1.py`, `SafeGrid_Community_Project_Synopsis.{docx,pdf}`.
+- `classifier.py` comment fix is committed (`2257c03`) — the 2026-10-20 open task is closed.
+
+### Next up
+
+- **Push** `feature/risk-engine` (15 commits) and open a PR → `main` (squash recommended). CI: backend `pytest` + frontend `npm run build`.
+- Person 2 backlog unchanged: rain.py **#4** (move `main()` CLI to `backend/scripts/`); earthquake — pick the GMPE, then `earthquake.py` + `_classify_earthquake`.
 
 ---
 
