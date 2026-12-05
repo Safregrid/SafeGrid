@@ -27,7 +27,7 @@ from typing import Any, Iterable
 from app.risk.grid import GridSpec, Region, cell_at, parse_cell_id
 from app.risk.rain import PrecipitationInput, calculate_precipitation_risk
 
-# Number of forecast hours from now that participate in peak-hour selection.
+# Forecast window (hours) used for accumulation scoring.
 DEFAULT_WINDOW_HOURS = 24
 
 
@@ -122,7 +122,12 @@ def score_grid(
     generated_at: str | None = None,
 ) -> GridSnapshot:
     """
-    Scores every provided cell at its peak hour and returns a snapshot.
+    Scores every provided cell using 24-hour accumulation (IMD § 3.2 bands).
+
+    Decision (demo, 2026-12-05): use accumulation as the default. The peak-hour
+    rule missed 19/21 Heavy-rain cells in the Gokak backtest; accumulation missed 0
+    but can over-call. Wind/weather modifiers come from the peak-precip hour in the
+    same window so only precipitation aggregation changes.
 
     Cells with no samples are omitted (no data — not LOW). Cells whose cell_id
     does not belong to `spec` raise ValueError (fail loudly on a mismatched run).
@@ -132,18 +137,20 @@ def score_grid(
 
     for forecast in forecasts:
         cell = parse_cell_id(spec, forecast.cell_id)
-        peak = _peak_sample(forecast.samples, window_hours)
-        if peak is None:
+        window = list(forecast.samples)[:window_hours]
+        if not window:
             continue
 
+        peak = max(window, key=lambda sample: sample.precipitation_mm)
+        total_precip_mm = sum(sample.precipitation_mm for sample in window)
         latitude, longitude = cell.center
         result = calculate_precipitation_risk(
             PrecipitationInput(
                 latitude=latitude,
                 longitude=longitude,
                 time=peak.time or stamp,
-                precipitation_mm=peak.precipitation_mm,
-                time_window_hours=1,
+                precipitation_mm=total_precip_mm,
+                time_window_hours=len(window),
                 wind_speed_kmh=peak.wind_speed_kmh,
                 wind_gusts_kmh=peak.wind_gusts_kmh,
                 weather_code=peak.weather_code,
@@ -155,7 +162,7 @@ def score_grid(
             cell_id=forecast.cell_id,
             risk_level=result.risk_level,
             severity_score=result.severity_score,
-            precipitation_mm=peak.precipitation_mm,
+            precipitation_mm=total_precip_mm,
             polygon=cell.polygon(),
             computed_at=stamp,
         )

@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app.db.repository import init_db
+from app.db.repository import init_db, list_hazards_with_risk as _list_hazards_with_risk
+from app.db.session import Database
 from app.main import app
 from app.models.data import DataRecord
 from app.models.hazard import GeoPoint
@@ -11,7 +12,19 @@ from app.risk.pipeline import evaluate_and_store
 
 
 @pytest.fixture
-def client():
+def db(tmp_path):
+    database = Database(db_path=tmp_path / "risk_zones_test.db")
+    init_db(database=database)
+    return database
+
+
+@pytest.fixture
+def client(db, monkeypatch):
+    # Route reads the module-level default DB; point it at the isolated test DB.
+    monkeypatch.setattr(
+        "app.api.risk_zones.list_hazards_with_risk",
+        lambda limit=50: _list_hazards_with_risk(limit=limit, database=db),
+    )
     return TestClient(app)
 
 
@@ -34,11 +47,9 @@ def _weather_record(precip_mm: float = 25.0) -> DataRecord:
     )
 
 
-def test_pipeline_weather_record_yields_risk_result(client):
+def test_pipeline_weather_record_yields_risk_result(db):
     """Whole chain (no HTTP): DataRecord -> classify -> RiskResult dict."""
-    init_db()
-
-    result = evaluate_and_store(_weather_record())
+    result = evaluate_and_store(_weather_record(), database=db)
 
     assert result is not None
     assert result.risk_level in ("HIGH", "MODERATE", "LOW")
@@ -46,12 +57,10 @@ def test_pipeline_weather_record_yields_risk_result(client):
     assert result.affected_area["type"] == "Polygon"
 
 
-def test_read_risk_zones_returns_feature_collection(client):
+def test_read_risk_zones_returns_feature_collection(client, db):
     """Seeded via the pipeline, served via the HTTP endpoint."""
-    init_db()
-
     record = _weather_record()
-    evaluate_and_store(record)
+    evaluate_and_store(record, database=db)
 
     response = client.get("/api/risk-zones")
     assert response.status_code == 200
@@ -72,7 +81,6 @@ def test_read_risk_zones_returns_feature_collection(client):
 
 def test_risk_zones_returns_valid_feature_collection(client):
     """Endpoint always returns a well-formed FeatureCollection (zones or not)."""
-    init_db()
 
     response = client.get("/api/risk-zones")
     assert response.status_code == 200

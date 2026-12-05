@@ -239,20 +239,29 @@ def peak_hour_rule(
     spec: GridSpec, cell_id: str, window: list[HourlySample]
 ) -> tuple[str, float, float]:
     """
-    The rule production uses today: classify the PEAK HOUR of the window.
+    The peak-hour rule: classify the single wettest hour in the window.
 
-    Calls `score_grid()` - the same function `run_grid()` calls - so this is
-    not a re-implementation that could drift away from production.
+    Kept as a backtest comparison rule. Production default is `accumulation_rule`
+    (24-hour IMD accumulation) as of the 2026-12-05 demo decision.
     """
-    snapshot = score_grid(
-        spec,
-        [CellForecast(cell_id=cell_id, samples=window)],
-        window_hours=len(window),
-    )
-    risk = snapshot.cells.get(cell_id)
-    if risk is None:
+    if not window:
         return "LOW", 0.0, 0.0
-    return risk.risk_level, risk.severity_score, risk.precipitation_mm
+    peak = max(window, key=lambda sample: sample.precipitation_mm)
+    cell = parse_cell_id(spec, cell_id)
+    result = calculate_precipitation_risk(
+        PrecipitationInput(
+            latitude=cell.center[0],
+            longitude=cell.center[1],
+            time=peak.time or "1970-01-01T00:00",
+            precipitation_mm=peak.precipitation_mm,
+            time_window_hours=1,
+            wind_speed_kmh=peak.wind_speed_kmh,
+            wind_gusts_kmh=peak.wind_gusts_kmh,
+            weather_code=peak.weather_code,
+            precipitation_probability=peak.precipitation_probability,
+        )
+    )
+    return result.risk_level, result.severity_score, peak.precipitation_mm
 
 
 def accumulation_rule(

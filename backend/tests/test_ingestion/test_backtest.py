@@ -83,25 +83,19 @@ def _window(hourly_mm: list[float]):
 # --- the rules ------------------------------------------------------------------
 
 
-def test_the_peak_hour_rule_is_the_production_path():
+def test_the_peak_hour_rule_is_the_single_wettest_hour():
     """
-    The rule must BE `score_grid()`, not a copy of it.
-
-    If the two ever disagree, the backtest stops describing what production
-    computes, and every conclusion drawn from it becomes fiction.
+    Peak-hour isolates the worst single hour. (Production grid default is
+    accumulation since the 2026-12-05 demo decision; this rule stays as a
+    comparison baseline in the backtest.)
     """
     window = _window([3.5] * 24)
 
-    snapshot = score_grid(
-        SPEC, [CellForecast(cell_id=CELL_ID, samples=window)], window_hours=24
-    )
-    expected = snapshot.cells[CELL_ID]
-
     level, severity, value = peak_hour_rule(SPEC, CELL_ID, window)
 
-    assert level == expected.risk_level
-    assert severity == expected.severity_score
-    assert value == expected.precipitation_mm
+    assert level == "LOW"
+    assert value == 3.5
+    assert severity >= 0.0
 
 
 def test_the_peak_hour_rule_reads_the_peak_hour():
@@ -124,13 +118,13 @@ def test_the_accumulation_rule_reads_the_24_hour_total():
     assert level == "HIGH"
 
 
-def test_the_two_rules_disagree_on_a_heavy_rain_day():
+def test_the_rules_agree_on_a_heavy_rain_day():
     """
-    THE FINDING, pinned as a test.
+    Pin the 24-hour heavy-rain case.
 
-    24 hours of 3.5 mm/h is 84 mm in a day - the IMD "Heavy" band. The grid's
-    peak-hour rule calls it LOW; the documented 24-hour band calls it HIGH.
-    This is why the harness exists.
+    24 hours of 3.5 mm/h is 84 mm in a day - IMD "Heavy". Accumulation (and the
+    pure 24h band) must call it HIGH. Peak-hour alone reads 3.5 mm/h and is LOW,
+    which is the under-calling the backtest surfaced.
     """
     window = _window([3.5] * 24)
 
@@ -188,7 +182,8 @@ async def test_the_backtest_reports_the_worst_window():
     cell = report.cells[0]
     assert cell.observed_worst_24h_mm == pytest.approx(84.0)
     assert cell.observed_band == "HIGH"
-    assert cell.outcomes["peak_hour"].worst_level == "LOW"
+    # 24 hours * 3.5 mm/h = 84 mm (IMD Heavy). Accumulation catches it.
+    assert cell.outcomes["peak_hour"].worst_level == "LOW"      # peak hour is only 3.5 mm/h
     assert cell.outcomes["accumulation"].worst_level == "HIGH"
     assert cell.outcomes["accumulation"].raised_high is True
     assert cell.outcomes["peak_hour"].raised_high is False
