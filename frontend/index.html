@@ -3,335 +3,613 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="SafeGrid — disaster preparedness and geographic risk visualization dashboard" />
-    <title>SafeGrid — Disaster Preparedness Dashboard</title>
+    <meta name="theme-color" content="#FAF9FC" />
+    <meta
+      name="description"
+      content="SafeGrid — offline-ready flood risk and emergency guidance. Academic prototype, not a certified warning service."
+    />
+    <title>SafeGrid — Flood Risk &amp; Emergency Guidance</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="app">
-      <!-- Academic Project Header with Navigation Tabs -->
+    <!-- Inline icon sprite: no external font or icon CDN, works offline. -->
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      class="icon-sprite"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.8-7-5.4-7-10V6l7-3z" />
+      </symbol>
+      <symbol id="i-home" viewBox="0 0 24 24">
+        <path d="M3 10.5L12 3l9 7.5V21h-6v-6H9v6H3z" />
+      </symbol>
+      <symbol id="i-map" viewBox="0 0 24 24">
+        <path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z" />
+        <path d="M9 3v15" />
+        <path d="M15 6v15" />
+      </symbol>
+      <symbol id="i-sos" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="3.5" />
+        <path d="M12 3v4M12 17v4M3 12h4M17 12h4" />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24">
+        <path d="M4 4h5a3 3 0 0 1 3 3v13a4 4 0 0 0-4-4H4z" />
+        <path d="M20 4h-5a3 3 0 0 0-3 3v13a4 4 0 0 1 4-4h4z" />
+      </symbol>
+      <symbol id="i-warning" viewBox="0 0 24 24">
+        <path d="M12 3l9 17H3z" />
+        <path d="M12 9v5M12 17h.01" />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v6M12 8h.01" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M8 12l3 3 5-6" />
+      </symbol>
+      <symbol id="i-wifi" viewBox="0 0 24 24">
+        <path d="M2 8.5a15 15 0 0 1 20 0" />
+        <path d="M5 12a10 10 0 0 1 14 0" />
+        <path d="M8.5 15.5a5 5 0 0 1 7 0" />
+        <path d="M12 19h.01" />
+      </symbol>
+      <symbol id="i-wifi-off" viewBox="0 0 24 24">
+        <path d="M2 8.5a15 15 0 0 1 4.2-2.6" />
+        <path d="M9.5 4.3A15 15 0 0 1 22 8.5" />
+        <path d="M5 12a10 10 0 0 1 2.5-1.7" />
+        <path d="M12.5 10.3A10 10 0 0 1 19 12" />
+        <path d="M9 15.5a5 5 0 0 1 5.5-.5" />
+        <path d="M12 19h.01" />
+        <path d="M3 3l18 18" />
+      </symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24">
+        <path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z" />
+        <circle cx="12" cy="10" r="2.5" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M5 15V5a2 2 0 0 1 2-2h8" />
+      </symbol>
+      <symbol id="i-share" viewBox="0 0 24 24">
+        <path d="M12 16V3" />
+        <path d="M8 7l4-4 4 4" />
+        <path d="M5 14v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" />
+      </symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24">
+        <path
+          d="M5 3h3l2 5-2.5 1.5a13 13 0 0 0 6 6L15 13l5 2v3a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.2 2 2 0 0 1 5 3z"
+        />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24">
+        <path d="M9 6l6 6-6 6" />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M12 3v12" />
+        <path d="M7 10l5 5 5-5" />
+        <path d="M4 21h16" />
+      </symbol>
+      <symbol id="i-locate" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="7" />
+        <circle cx="12" cy="12" r="2" />
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+      </symbol>
+      <symbol id="i-stairs" viewBox="0 0 24 24">
+        <path d="M4 20h4v-4h4v-4h4V8h4" />
+      </symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24">
+        <path d="M13 2L4 14h7l-1 8 9-12h-7z" />
+      </symbol>
+      <symbol id="i-ban" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M5.6 5.6l12.8 12.8" />
+      </symbol>
+      <symbol id="i-table" viewBox="0 0 24 24">
+        <path d="M3 8h18" />
+        <path d="M5 8v12M19 8v12" />
+        <path d="M8 12h8" />
+      </symbol>
+      <symbol id="i-elevator" viewBox="0 0 24 24">
+        <rect x="5" y="3" width="14" height="18" rx="2" />
+        <path d="M9 9l0 6M7 11l2-2 2 2" />
+        <path d="M15 15l0-6M13 13l2 2 2-2" />
+      </symbol>
+      <symbol id="i-waves" viewBox="0 0 24 24">
+        <path d="M2 8c2 2 4 2 6 0s4-2 6 0 4 2 6 0" />
+        <path d="M2 14c2 2 4 2 6 0s4-2 6 0 4 2 6 0" />
+        <path d="M2 20c2 2 4 2 6 0s4-2 6 0 4 2 6 0" />
+      </symbol>
+      <symbol id="i-door" viewBox="0 0 24 24">
+        <path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17" />
+        <path d="M3 21h18" />
+        <circle cx="15.5" cy="12" r="1" />
+      </symbol>
+      <symbol id="i-cyclone" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="2.5" />
+        <path d="M12 9.5c0-3 2-5.5 5-5.5s5 2.5 5 5.5-2 6-5 7" />
+        <path d="M12 14.5c0 3-2 5.5-5 5.5s-5-2.5-5-5.5 2-6 5-7" />
+      </symbol>
+      <symbol id="i-battery" viewBox="0 0 24 24">
+        <rect x="2" y="7" width="17" height="10" rx="2" />
+        <path d="M22 11v2" />
+        <path d="M11 9l-2 4h3l-2 4" />
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+        <path d="M20 4v7h-7" />
+      </symbol>
+      <symbol id="i-print" viewBox="0 0 24 24">
+        <path d="M7 8V3h10v5" />
+        <rect x="3" y="8" width="18" height="8" rx="2" />
+        <path d="M7 16h10v5H7z" />
+      </symbol>
+    </svg>
+
+    <div id="app" class="app" data-view="home">
       <header class="app-header">
-        <div class="header-brand">
-          <span class="brand-emblem">🛡️</span>
-          <div>
-            <h1 class="brand-title">SafeGrid</h1>
-            <p class="brand-subtitle">Academic Disaster Preparedness Platform</p>
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon"><use href="#i-shield"></use></svg>
+          </span>
+          <div class="brand-text">
+            <span class="brand-name">SafeGrid</span>
+            <span id="app-subtitle" class="brand-subtitle">Pilot region · Gokak</span>
           </div>
         </div>
 
-        <!-- Top Navigation Tabs (Home & Map) -->
-        <nav class="nav-tabs" aria-label="Main Navigation">
-          <button id="tab-home" class="tab-btn active" type="button" aria-controls="view-home" aria-selected="true">
-            <span class="tab-icon">🏠</span> Home
-          </button>
-          <button id="tab-map" class="tab-btn" type="button" aria-controls="view-map" aria-selected="false">
-            <span class="tab-icon">🗺️</span> Map
-          </button>
-        </nav>
-
-        <div class="header-meta">
-          <span id="connection-status" class="system-status cached">
-            <span class="status-dot"></span> <span id="status-text">CONNECTING...</span>
-          </span>
-        </div>
+        <span id="conn-status" class="status-pill status-unknown" role="status" aria-live="polite">
+          <svg id="conn-icon" class="icon icon-sm" aria-hidden="true">
+            <use href="#i-wifi-off"></use>
+          </svg>
+          <span id="conn-label">CACHED</span>
+        </span>
       </header>
 
-      <!-- Main Body: Home Dashboard View & Map View -->
-      <main class="main-content">
-        <!-- VIEW 1: HOME DASHBOARD (Default) -->
-        <section id="view-home" class="dashboard-view active" aria-labelledby="tab-home">
-          <div class="dashboard-container">
-            <!-- Big Area Status Card -->
-            <div id="user-zone-card" class="zone-card zone-unknown">
-              <div class="zone-card-header">
-                <span class="zone-label">YOUR LOCATION STATUS</span>
-                <span id="zone-freshness-pill" class="badge-pill cached">
-                  <span class="status-dot"></span> <span id="zone-freshness-text">Detecting...</span>
-                </span>
-              </div>
+      <main class="app-main">
+        <!-- ================= HOME ================= -->
+        <section id="view-home" class="view view-home" aria-labelledby="home-title">
+          <h1 id="home-title" class="sr-only">Home</h1>
 
-              <div class="zone-headline">
-                <span id="zone-icon" class="zone-big-icon">⚪</span>
-                <div>
-                  <h2 id="zone-title" class="zone-title">ZONE UNKNOWN</h2>
-                  <p id="zone-meaning" class="zone-meaning">Requesting location to assess regional hazard risk...</p>
-                </div>
-              </div>
-
-              <!-- Location & Assessment Metadata -->
-              <div class="zone-meta-grid">
-                <div class="meta-item">
-                  <span class="meta-label">COORDINATES</span>
-                  <span id="user-coords-text" class="meta-value">Waiting for GPS...</span>
-                </div>
-                <div class="meta-item">
-                  <span class="meta-label">SEVERITY SCORE</span>
-                  <span id="zone-score-text" class="meta-value">—</span>
-                </div>
-                <div class="meta-item">
-                  <span class="meta-label">ASSESSED AT</span>
-                  <span id="zone-timestamp-text" class="meta-value">—</span>
-                </div>
-              </div>
-
-              <div class="zone-card-actions">
-                <button id="btn-detect-location" class="action-btn-secondary" type="button">
-                  📍 Detect / Refresh Location
-                </button>
-                <button id="btn-goto-map" class="action-btn-primary" type="button">
-                  🗺️ Inspect Risk on Map ➔
-                </button>
-              </div>
-            </div>
-
-            <!-- Regional Active Hazards Overview Card -->
-            <div class="summary-card">
-              <h3 class="card-heading">Regional Risk Overview</h3>
-              <p class="card-subtext">Calculated zones and active weather/seismic feeds from backend models:</p>
-              <div class="threat-counters">
-                <div class="counter-card high">
-                  <span class="counter-num" id="count-high">0</span>
-                  <span class="counter-label">HIGH RISK</span>
-                </div>
-                <div class="counter-card moderate">
-                  <span class="counter-num" id="count-moderate">0</span>
-                  <span class="counter-label">MODERATE</span>
-                </div>
-                <div class="counter-card low">
-                  <span class="counter-num" id="count-low">0</span>
-                  <span class="counter-label">LOW RISK</span>
-                </div>
-              </div>
-              <div id="dashboard-hazard-summary" class="hazard-summary-list">
-                <p class="summary-empty">Loading active hazard telemetry...</p>
-              </div>
-            </div>
-
-            <!-- Academic & Safety Honesty Banner -->
-            <div class="academic-disclaimer-card">
-              <span class="disclaimer-icon">ℹ️</span>
-              <div class="disclaimer-text">
-                <strong>Academic Prototype Notice:</strong> SafeGrid is an academic research platform and is NOT a certified government warning service. 
-                <span class="disclaimer-highlight">A "LOW" zone does NOT mean safe.</span> Always heed official guidance from local disaster management authorities.
-              </div>
-            </div>
+          <div id="cached-banner" class="provenance provenance-unknown" role="status" aria-live="polite">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-info"></use></svg>
+            <p id="cached-text">Detecting your location…</p>
           </div>
+
+          <article id="risk-status-card" class="risk-card risk-unknown">
+            <header class="risk-card-head">
+              <span id="risk-pill" class="risk-pill">
+                <svg id="risk-pill-icon" class="icon icon-sm" aria-hidden="true">
+                  <use href="#i-info"></use>
+                </svg>
+                <span id="risk-pill-text">ZONE UNKNOWN</span>
+              </span>
+              <span class="risk-card-meta">
+                <span id="risk-freshness" class="freshness-badge" hidden>—</span>
+                <span id="risk-grid-id" class="mono-sm">GRID —</span>
+              </span>
+            </header>
+
+            <div class="risk-card-body">
+              <span class="eyebrow">Current flood risk</span>
+              <p id="risk-headline" class="risk-headline" aria-live="polite">RISK UNKNOWN</p>
+              <p id="risk-summary" class="risk-summary">
+                Tap Detect location to assess flood risk for your area.
+              </p>
+            </div>
+
+            <div id="zone-scale" class="zone-scale" role="img" aria-label="Risk scale from low to high">
+              <span class="zone-step" data-zone="low">LOW</span>
+              <span class="zone-step" data-zone="moderate">MODERATE</span>
+              <span class="zone-step" data-zone="high">HIGH</span>
+            </div>
+
+            <div class="risk-metrics">
+              <div class="metric">
+                <span class="metric-label">Rainfall</span>
+                <span id="metric-rain" class="metric-value mono">—</span>
+              </div>
+              <div class="metric">
+                <span class="metric-label">Severity</span>
+                <span id="metric-severity" class="metric-value mono">—</span>
+              </div>
+            </div>
+
+            <div class="risk-actions">
+              <button id="btn-detect-location-home" class="btn btn-secondary btn-block" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-locate"></use></svg>
+                <span>Detect location</span>
+              </button>
+            </div>
+          </article>
+
+          <button id="sos-cta" class="btn btn-sos btn-block" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-sos"></use></svg>
+            <span>Open SOS &amp; share GPS</span>
+          </button>
+
+          <section class="quick-links" aria-labelledby="prep-title">
+            <h2 id="prep-title" class="section-title">Preparedness &amp; action</h2>
+            <button id="guidelines-cta" class="card card-link" type="button">
+              <span class="card-link-icon" aria-hidden="true">
+                <svg class="icon"><use href="#i-book"></use></svg>
+              </span>
+              <span class="card-link-text">
+                <strong>Safety guidelines</strong>
+                <small>Offline flood, earthquake &amp; cyclone steps</small>
+              </span>
+              <svg class="icon card-link-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </button>
+          </section>
+
+          <p class="academic-notice">
+            <strong>Academic prototype.</strong> SafeGrid is not a certified warning service.
+            A <strong>LOW</strong> risk result does not mean safe.
+          </p>
         </section>
 
-        <!-- VIEW 2: MAP VIEW -->
-        <section id="view-map" class="map-view" aria-labelledby="tab-map">
-          <!-- Fullscreen Map Base -->
-          <div id="map"></div>
+        <!-- ================= MAP ================= -->
+        <section id="view-map" class="view view-map" aria-labelledby="map-title" hidden>
+          <div id="map" class="map-canvas" role="application" aria-label="Interactive flood risk map"></div>
 
-          <!-- Overlaid Map Control Panel -->
-          <aside class="control-panel">
-            <div class="panel-section">
-              <h2 class="panel-heading">Active Risk Zones</h2>
-              <div class="threat-counters mini">
-                <div class="counter-card high">
-                  <span class="counter-num" id="map-count-high">0</span>
-                  <span class="counter-label">HIGH</span>
-                </div>
-                <div class="counter-card moderate">
-                  <span class="counter-num" id="map-count-moderate">0</span>
-                  <span class="counter-label">MOD</span>
-                </div>
-                <div class="counter-card low">
-                  <span class="counter-num" id="map-count-low">0</span>
-                  <span class="counter-label">LOW</span>
-                </div>
+          <div id="map-offline-notice" class="map-offline-notice" hidden role="status">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-wifi-off"></use></svg>
+            <p>Map tiles need a connection. Risk data already loaded stays available.</p>
+          </div>
+
+          <aside id="map-panel" class="map-panel" aria-live="polite">
+            <header class="map-panel-head">
+              <h2 id="map-title" class="map-panel-title">Risk at a point</h2>
+              <span id="map-panel-pill" class="mini-pill mini-pill-unknown">NO SELECTION</span>
+            </header>
+
+            <p id="map-panel-body" class="map-panel-body">
+              Tap the map or use Detect location to check flood risk for a point.
+            </p>
+
+            <div class="map-panel-metrics">
+              <div class="metric metric-sm">
+                <span class="metric-label">Rainfall</span>
+                <span id="map-panel-rain" class="metric-value mono">—</span>
+              </div>
+              <div class="metric metric-sm">
+                <span class="metric-label">Severity</span>
+                <span id="map-panel-severity" class="metric-value mono">—</span>
               </div>
             </div>
 
-            <div class="panel-section">
-              <h3 class="section-title">Hazard Information Feed</h3>
-              <div id="hazard-details-card" class="details-card">
-                <p class="details-placeholder">Click any marker or risk zone on the map to inspect hazard data.</p>
-              </div>
+            <div class="map-panel-actions">
+              <button id="btn-detect-location" class="btn btn-secondary btn-sm" type="button">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#i-locate"></use></svg>
+                <span>Detect location</span>
+              </button>
             </div>
 
-            <div class="panel-footer">
-              <p class="footer-note">Academic Project | Not a certified emergency service | LOW risk does not imply safety</p>
+            <div class="map-legend" aria-label="Map legend">
+              <span class="legend-item"><span class="legend-swatch swatch-low"></span>LOW</span>
+              <span class="legend-item"><span class="legend-swatch swatch-moderate"></span>MODERATE</span>
+              <span class="legend-item"><span class="legend-swatch swatch-high"></span>HIGH</span>
+              <span class="legend-item"><span class="legend-swatch swatch-nodata"></span>NO DATA</span>
             </div>
           </aside>
         </section>
+
+        <!-- ================= SOS ================= -->
+        <section id="view-sos" class="view view-sos" aria-labelledby="sos-title" hidden>
+          <header class="view-head">
+            <h1 id="sos-title" class="view-title">SOS emergency</h1>
+            <p class="view-subtitle">
+              Your device GPS works without internet. Share your coordinates or dial emergency
+              services directly.
+            </p>
+          </header>
+
+          <article class="card">
+            <header class="card-head">
+              <div class="card-head-group">
+                <svg class="icon" aria-hidden="true"><use href="#i-pin"></use></svg>
+                <h2 class="card-title">Live GPS coordinates</h2>
+              </div>
+              <span id="gps-accuracy" class="accuracy-badge">GPS pending</span>
+            </header>
+
+            <div class="gps-box">
+              <span class="metric-label">Latitude / longitude</span>
+              <p id="gps-coords" class="gps-value mono">—</p>
+              <span id="gps-grid" class="mono-sm">Grid square — · zone unknown</span>
+            </div>
+
+            <button id="btn-detect-location-sos" class="btn btn-secondary btn-block" type="button">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-locate"></use></svg>
+              <span>Use my current location</span>
+            </button>
+
+            <div class="gps-actions">
+              <button id="copy-gps-btn" class="btn btn-secondary" type="button" disabled>
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"></use></svg>
+                <span>Copy GPS</span>
+              </button>
+              <a id="share-sms-link" class="btn btn-primary" href="sms:" aria-disabled="true">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="#i-share"></use></svg>
+                <span>Share SMS</span>
+              </a>
+            </div>
+
+            <p id="copy-feedback" class="feedback" role="status" hidden>Coordinates copied to clipboard.</p>
+          </article>
+
+          <section class="dialer" aria-labelledby="dialer-title">
+            <h2 id="dialer-title" class="section-title">Emergency dialer</h2>
+
+            <a href="tel:112" class="btn btn-sos btn-block">
+              <svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg>
+              <span>Call national emergency (112)</span>
+            </a>
+
+            <div class="dial-list">
+              <a href="tel:1070" class="dial-row">
+                <span class="dial-icon dial-icon-danger" aria-hidden="true">
+                  <svg class="icon"><use href="#i-waves"></use></svg>
+                </span>
+                <span class="dial-text">
+                  <strong>Flood &amp; disaster relief</strong>
+                  <small class="mono">Helpline 1070</small>
+                </span>
+                <svg class="icon dial-chevron" aria-hidden="true"><use href="#i-phone"></use></svg>
+              </a>
+
+              <a href="tel:108" class="dial-row">
+                <span class="dial-icon dial-icon-primary" aria-hidden="true">
+                  <svg class="icon"><use href="#i-check"></use></svg>
+                </span>
+                <span class="dial-text">
+                  <strong>Emergency ambulance</strong>
+                  <small class="mono">Helpline 108</small>
+                </span>
+                <svg class="icon dial-chevron" aria-hidden="true"><use href="#i-phone"></use></svg>
+              </a>
+
+              <a href="tel:1077" class="dial-row">
+                <span class="dial-icon dial-icon-neutral" aria-hidden="true">
+                  <svg class="icon"><use href="#i-shield"></use></svg>
+                </span>
+                <span class="dial-text">
+                  <strong>District control room</strong>
+                  <small class="mono">Helpline 1077</small>
+                </span>
+                <svg class="icon dial-chevron" aria-hidden="true"><use href="#i-phone"></use></svg>
+              </a>
+            </div>
+          </section>
+
+          <p class="academic-notice">
+            SafeGrid does not dispatch responders or notify authorities automatically.
+            Calling a helpline uses your phone network, not this app.
+          </p>
+        </section>
+
+        <!-- ================= GUIDELINES ================= -->
+        <section id="view-guidelines" class="view view-guidelines" aria-labelledby="guidelines-title" hidden>
+          <header class="view-head view-head-row">
+            <div>
+              <h1 id="guidelines-title" class="view-title">Safety guidelines</h1>
+              <p class="view-subtitle">Stored on your device. Follow the steps in order.</p>
+            </div>
+            <button id="btn-print-guidelines" class="btn btn-ghost btn-sm" type="button">
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-print"></use></svg>
+              <span>Print / PDF</span>
+            </button>
+          </header>
+
+          <div class="guide-tabs" role="tablist" aria-label="Disaster guidelines">
+            <button
+              id="tab-flood"
+              class="guide-tab is-active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panel-flood"
+              tabindex="0"
+              type="button"
+            >
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-waves"></use></svg>
+              <span>Flood</span>
+            </button>
+            <button
+              id="tab-earthquake"
+              class="guide-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-earthquake"
+              tabindex="-1"
+              type="button"
+            >
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-warning"></use></svg>
+              <span>Quake</span>
+            </button>
+            <button
+              id="tab-cyclone"
+              class="guide-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-cyclone"
+              tabindex="-1"
+              type="button"
+            >
+              <svg class="icon icon-sm" aria-hidden="true"><use href="#i-cyclone"></use></svg>
+              <span>Cyclone</span>
+            </button>
+          </div>
+
+          <div id="panel-flood" class="guide-panel" role="tabpanel" aria-labelledby="tab-flood" tabindex="0">
+            <article class="guide-card">
+              <div class="guide-card-head">
+                <span class="guide-icon guide-icon-danger" aria-hidden="true">
+                  <svg class="icon"><use href="#i-stairs"></use></svg>
+                </span>
+                <div>
+                  <h2>Move to higher ground immediately</h2>
+                  <p>Climb to the highest floor or roof access. Do not wait for water to enter the building.</p>
+                </div>
+              </div>
+              <details>
+                <summary>Why this matters</summary>
+                <p>Flash floodwaters can rise over 1 meter in minutes and trap occupants in ground-floor rooms.</p>
+              </details>
+            </article>
+
+            <article class="guide-card">
+              <div class="guide-card-head">
+                <span class="guide-icon guide-icon-primary" aria-hidden="true">
+                  <svg class="icon"><use href="#i-bolt"></use></svg>
+                </span>
+                <div>
+                  <h2>Switch off main power &amp; gas</h2>
+                  <p>Turn off the main breaker only if your hands and floor are completely dry.</p>
+                </div>
+              </div>
+            </article>
+
+            <article class="guide-card">
+              <div class="guide-card-head">
+                <span class="guide-icon guide-icon-danger" aria-hidden="true">
+                  <svg class="icon"><use href="#i-ban"></use></svg>
+                </span>
+                <div>
+                  <h2>Never walk or drive through floodwater</h2>
+                  <p>15 cm of moving water can knock an adult down; 30 cm can sweep away a car.</p>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div
+            id="panel-earthquake"
+            class="guide-panel"
+            role="tabpanel"
+            aria-labelledby="tab-earthquake"
+            tabindex="0"
+            hidden
+          >
+            <article class="guide-card">
+              <div class="guide-card-head">
+                <span class="guide-icon guide-icon-primary" aria-hidden="true">
+                  <svg class="icon"><use href="#i-table"></use></svg>
+                </span>
+                <div>
+                  <h2>Drop, cover, and hold on</h2>
+                  <p>Get under a sturdy table, cover your head and neck, and hold on until shaking stops.</p>
+                </div>
+              </div>
+              <details>
+                <summary>Why this matters</summary>
+                <p>Most earthquake injuries are caused by falling debris, glass, and furniture — not building collapse.</p>
+              </details>
+            </article>
+
+            <article class="guide-card">
+              <div class="guide-card-head">
+                <span class="guide-icon guide-icon-danger" aria-hidden="true">
+                  <svg class="icon"><use href="#i-elevator"></use></svg>
+                </span>
+                <div>
+                  <h2>Stay away from windows &amp; elevators</h2>
+                  <p>Wait for shaking to stop, then exit via stairs into an open area away from power lines.</p>
+                </div>
+              </div>
+            </article>
+
+            <article class="guide-card">
+              <div class="guide-card-head">
+                <span class="guide-icon guide-icon-primary" aria-hidden="true">
+                  <svg class="icon"><use href="#i-waves"></use></svg>
+                </span>
+                <div>
+                  <h2>Expect aftershocks &amp; coastal surge</h2>
+                  <p>If you are near the coast and shaking lasts 20+ seconds, move inland to high ground.</p>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div
+            id="panel-cyclone"
+            class="guide-panel"
+            role="tabpanel"
+            aria-labelledby="tab-cyclone"
+            tabindex="0"
+            hidden
+          >
+            <article class="guide-card">
+              <div class="guide-card-head">
+                <span class="guide-icon guide-icon-primary" aria-hidden="true">
+                  <svg class="icon"><use href="#i-door"></use></svg>
+                </span>
+                <div>
+                  <h2>Shelter in an interior windowless room</h2>
+                  <p>Stay in a hallway, bathroom, or closet on the lowest safe floor away from exterior glass.</p>
+                </div>
+              </div>
+              <details>
+                <summary>Why this matters</summary>
+                <p>Cyclone wind gusts shatter windows and turn loose outdoor objects into high-speed projectiles.</p>
+              </details>
+            </article>
+
+            <article class="guide-card">
+              <div class="guide-card-head">
+                <span class="guide-icon guide-icon-danger" aria-hidden="true">
+                  <svg class="icon"><use href="#i-cyclone"></use></svg>
+                </span>
+                <div>
+                  <h2>Do not go outside during the calm eye</h2>
+                  <p>Sudden calm means the storm eye is passing; destructive winds will resume from the opposite direction.</p>
+                </div>
+              </div>
+            </article>
+
+            <article class="guide-card">
+              <div class="guide-card-head">
+                <span class="guide-icon guide-icon-primary" aria-hidden="true">
+                  <svg class="icon"><use href="#i-battery"></use></svg>
+                </span>
+                <div>
+                  <h2>Conserve phone battery for SOS</h2>
+                  <p>Enable low-power mode and keep your flashlight and SOS coordinates accessible.</p>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <p class="citation">
+            Guidance adapted from National Disaster Management Authority (NDMA) and India
+            Meteorological Department (IMD) public protocols. In an emergency, always follow
+            local authority instructions.
+          </p>
+        </section>
       </main>
 
-      <!-- Bottom Quick-Action Bar for Phone Access -->
-      <nav class="bottom-action-bar" aria-label="Emergency Actions">
-        <button id="btn-sos-trigger" class="bottom-btn btn-sos disabled" type="button" aria-haspopup="dialog" aria-expanded="false" disabled>
-          <span class="btn-icon">🆘</span>
-          <span class="btn-text">
-            <strong>Emergency SOS</strong>
-            <small id="sos-btn-hint">Active in Red/Yellow Zone</small>
-          </span>
+      <nav id="bottom-nav" class="bottom-nav" aria-label="Primary navigation">
+        <button class="nav-btn is-active" type="button" data-view="home" aria-current="page">
+          <svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg>
+          <span>Home</span>
         </button>
-
-        <button id="btn-guidelines-trigger" class="bottom-btn btn-guidelines" type="button" aria-haspopup="dialog" aria-expanded="false">
-          <span class="btn-icon">📋</span>
-          <span class="btn-text">
-            <strong>Safety Guidelines</strong>
-            <small>NDMA & IMD Protocols</small>
-          </span>
+        <button class="nav-btn" type="button" data-view="map">
+          <svg class="icon" aria-hidden="true"><use href="#i-map"></use></svg>
+          <span>Map</span>
+        </button>
+        <button class="nav-btn" type="button" data-view="sos">
+          <svg class="icon" aria-hidden="true"><use href="#i-sos"></use></svg>
+          <span>SOS</span>
+        </button>
+        <button class="nav-btn" type="button" data-view="guidelines">
+          <svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg>
+          <span>Guidelines</span>
         </button>
       </nav>
-
-      <!-- MODAL 1: SOS INFO CARD -->
-      <div id="modal-sos" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="sos-modal-title" hidden>
-        <div class="modal-card">
-          <div class="modal-header">
-            <div class="modal-title-wrap">
-              <span class="modal-badge-icon">🆘</span>
-              <div>
-                <h3 id="sos-modal-title" class="modal-title">Emergency Location Card</h3>
-                <p class="modal-subtitle">Display to nearby responders or send to emergency contacts</p>
-              </div>
-            </div>
-            <button id="btn-close-sos" class="close-btn" type="button" aria-label="Close SOS Modal">✕</button>
-          </div>
-
-          <div class="modal-body">
-            <div id="sos-status-box" class="sos-card-content">
-              <div class="sos-zone-row">
-                <span class="sos-label">CURRENT ASSESSED HAZARD ZONE</span>
-                <span id="sos-zone-display" class="sos-zone-pill high">🔴 HIGH RISK (RED)</span>
-              </div>
-
-              <div class="sos-coords-box">
-                <span class="sos-label">EXACT GPS COORDINATES</span>
-                <p id="sos-coords-display" class="sos-coords-large">12.9716° N, 77.5946° E</p>
-                <small id="sos-accuracy-display" class="sos-accuracy">GPS Accuracy: ±15m</small>
-              </div>
-
-              <div class="sos-time-row">
-                <span class="sos-label">ASSESSMENT TIMESTAMP</span>
-                <span id="sos-timestamp-display" class="sos-timestamp">--</span>
-              </div>
-            </div>
-
-            <!-- Action Buttons for SOS -->
-            <div class="sos-actions">
-              <button id="btn-share-sos" class="sos-btn-share" type="button">
-                📋 Copy / Share Emergency SMS
-              </button>
-              <div id="sos-copy-toast" class="copy-toast" hidden>✓ Copied emergency message to clipboard!</div>
-
-              <div class="dialer-action-wrap">
-                <a id="link-dial-112" href="tel:112" class="call-112-btn">
-                  📞 Call 112 (Open Phone Emergency Dialer)
-                </a>
-                <p class="dialer-note">
-                  * Opens your phone's native phone app to call <strong>112</strong> (National Emergency Helpline). This uses your phone's cellular network, not SafeGrid.
-                </p>
-              </div>
-            </div>
-
-            <!-- Safety Notice -->
-            <div class="sos-disclaimer">
-              <p><strong>⚠️ Non-Dispatch Notice:</strong> SafeGrid is an academic tool. It does <em>not</em> dispatch emergency response teams or notify emergency authorities automatically.</p>
-              <p><strong>Offline Notice:</strong> This SOS info remains viewable offline. Messages will be transmitted when mobile network reception is available.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- MODAL 2: SAFETY GUIDELINES -->
-      <div id="modal-guidelines" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="guidelines-modal-title" hidden>
-        <div class="modal-card guidelines-card">
-          <div class="modal-header">
-            <div class="modal-title-wrap">
-              <span class="modal-badge-icon">📋</span>
-              <div>
-                <h3 id="guidelines-modal-title" class="modal-title">Disaster Safety Guidelines</h3>
-                <p class="modal-subtitle">Official Sourced Protocols (NDMA / IMD)</p>
-              </div>
-            </div>
-            <div class="modal-actions-right">
-              <button id="btn-print-guidelines" class="print-btn" type="button" title="Save as PDF or Print">
-                📄 Print / Save PDF
-              </button>
-              <button id="btn-close-guidelines" class="close-btn" type="button" aria-label="Close Guidelines Modal">✕</button>
-            </div>
-          </div>
-
-          <div class="modal-body guidelines-body">
-            <!-- Guidelines Tabs -->
-            <div class="guidelines-tab-nav" role="tablist">
-              <button class="g-tab-btn active" type="button" data-target="guide-zone">Your Zone Action</button>
-              <button class="g-tab-btn" type="button" data-target="guide-flood">Floods & Rain</button>
-              <button class="g-tab-btn" type="button" data-target="guide-quake">Earthquake</button>
-              <button class="g-tab-btn" type="button" data-target="guide-cyclone">Severe Weather</button>
-            </div>
-
-            <!-- Tab Content 1: Current Zone Specific Actions -->
-            <div id="guide-zone" class="guide-panel active">
-              <h4 class="guide-panel-title">What to do in your assessed zone:</h4>
-              <div class="zone-instruction red">
-                <h5>🔴 Red Zone (High Risk) Protocol</h5>
-                <ul>
-                  <li><strong>Evacuation Readiness:</strong> If local authorities issue an evacuation order, evacuate immediately along designated routes.</li>
-                  <li><strong>Shelter:</strong> Move to designated high ground or cyclone/flood shelters. Avoid basements and low-lying ground.</li>
-                  <li><strong>Utilities:</strong> Turn off main electrical switches and cooking gas cylinders before leaving.</li>
-                  <li><strong>Emergency Kit:</strong> Keep go-bag ready (drinking water, medicines, torch, dry food, power bank).</li>
-                </ul>
-              </div>
-              <div class="zone-instruction yellow">
-                <h5>🟡 Yellow Zone (Moderate Risk) Protocol</h5>
-                <ul>
-                  <li><strong>Monitor Alerts:</strong> Keep tuned to official IMD/NDMA radio, TV, or weather channels.</li>
-                  <li><strong>Avoid Vulnerable Paths:</strong> Do not drive or walk through waterlogged underpasses or overflowing culverts.</li>
-                  <li><strong>Secure Property:</strong> Anchor outdoor loose items; check drainage openings around home.</li>
-                </ul>
-              </div>
-              <div class="zone-instruction green">
-                <h5>🟢 Green Zone (Low Risk) Protocol</h5>
-                <ul>
-                  <li><strong>Maintain Preparedness:</strong> Check emergency supplies and first aid items.</li>
-                  <li><strong>Crucial:</strong> Low risk does not mean safe. Changing weather can rapidly shift hazard zones.</li>
-                </ul>
-              </div>
-            </div>
-
-            <!-- Tab Content 2: Floods & Heavy Rain -->
-            <div id="guide-flood" class="guide-panel">
-              <h4 class="guide-panel-title">Flood & Heavy Precipitation Safety (IMD / NDMA)</h4>
-              <ul class="guide-checklist">
-                <li><strong>Turn Around, Don't Drown:</strong> Just 15 cm (6 in) of moving water can knock an adult down, and 30 cm (1 ft) can float a vehicle.</li>
-                <li><strong>Electrical Safety:</strong> Never touch downed power poles, electrical wires, or wet appliances.</li>
-                <li><strong>Safe Drinking Water:</strong> Drink only boiled or chlorinated water. Flood waters carry dangerous contaminants.</li>
-                <li><strong>Livestock & Pets:</strong> Untie animals so they have a chance to swim to safety if waters rise.</li>
-              </ul>
-            </div>
-
-            <!-- Tab Content 3: Earthquake -->
-            <div id="guide-quake" class="guide-panel">
-              <h4 class="guide-panel-title">Earthquake Safety (NDMA Protocol)</h4>
-              <ul class="guide-checklist">
-                <li><strong>DROP, COVER, AND HOLD ON:</strong> Drop onto hands and knees, cover head and neck under sturdy desk or table, and hold on until shaking stops.</li>
-                <li><strong>Stay Indoors:</strong> Do not rush to exits. Stay away from glass windows, exterior walls, and heavy light fixtures.</li>
-                <li><strong>Never Use Elevators:</strong> Power may fail; use stairwells once shaking ends.</li>
-                <li><strong>If Outdoors:</strong> Move into clear open spaces away from buildings, overhead cables, and chimney stacks.</li>
-              </ul>
-            </div>
-
-            <!-- Tab Content 4: Severe Weather / Cyclone -->
-            <div id="guide-cyclone" class="guide-panel">
-              <h4 class="guide-panel-title">Cyclone & High Wind Safety (IMD Protocol)</h4>
-              <ul class="guide-checklist">
-                <li><strong>Stay Inside:</strong> Remain indoors on the lowest floor in an interior room without exterior windows.</li>
-                <li><strong>Beware of the Eye of the Storm:</strong> If the wind suddenly dies down, the cyclone eye may be passing. Extreme winds will resume shortly from the opposite direction.</li>
-                <li><strong>Unplug Electronics:</strong> Disconnect non-essential electronics to protect against lightning surges.</li>
-              </ul>
-            </div>
-
-            <div class="guidelines-citation">
-              <strong>Official Sourced References:</strong>
-              <p>National Disaster Management Authority (NDMA), Government of India Guidelines (<a href="https://ndma.gov.in" target="_blank" rel="noopener">ndma.gov.in</a>) and India Meteorological Department (IMD) Standard Operating Procedures for Disaster Management.</p>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
