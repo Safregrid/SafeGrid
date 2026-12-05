@@ -309,7 +309,12 @@ async def test_on_demand_samples_the_cell_centre_not_the_asked_point():
 # --- config-driven region ------------------------------------------------------
 
 
-def test_region_and_spec_are_read_from_settings_not_hard_coded():
+def test_region_and_spec_are_read_from_settings_not_hard_coded(monkeypatch):
+    # Clear the centre so this exercises the bounding-box fallback; the
+    # centre path has its own test in test_region.py.
+    monkeypatch.setattr(settings, "grid_center_lat", None)
+    monkeypatch.setattr(settings, "grid_center_lon", None)
+
     spec = spec_from_settings()
     region = region_from_settings()
 
