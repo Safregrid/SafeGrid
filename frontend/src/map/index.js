@@ -1,251 +1,345 @@
 /**
- * SafeGrid Map Module
- * Person 3 owns this file.
+ * SafeGrid map module — MapLibre rendering only.
  *
  * Responsibilities:
- * - Create and configure the MapLibre map instance (initMap)
- * - Add GeoJSON layers for risk zones (addRiskZoneLayer)
- * - Apply 🔴🟡🟢 color styling to features based on risk_level property
- * - Update risk zones and telemetry counters (updateRiskZones)
- * - Plot hazard event markers with real data fields (renderHazardMarkers)
+ * - create the map instance (lazy: `initMap` is called the first time the Map
+ *   view is opened, so a hidden zero-size container is never measured);
+ * - render regional /api/risk-zones polygons and the point-lookup cell;
+ * - render hazard markers from /api/hazards;
+ * - report map taps to the controller, which owns the /api/risk request.
+ *
+ * The controller never reads DOM content created here; it only passes data in.
  */
 
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-// Free dark vector map tile style
-const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
-const RISK_SOURCE_ID = 'risk-zones';
+// Light basemap that matches the Civic Rescue surface palette.
+const MAP_STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 
-// Standardized color conventions (exported per docs/FRONTEND_CONTRACT.md §4, §6)
-export const COLOR_HIGH = '#ef4444';     // Red
-export const COLOR_MODERATE = '#f59e0b'; // Amber
-export const COLOR_LOW = '#22c55e';      // Green
-export const COLOR_HAZARD_MARKER = '#38bdf8'; // Sky blue neutral marker
+const RISK_SOURCE_ID = 'risk-zones';
+const CELL_SOURCE_ID = 'selected-cell';
+
+export const COLOR_HIGH = '#B91C1C';
+export const COLOR_MODERATE = '#B45309';
+export const COLOR_LOW = '#15803D';
+export const COLOR_NO_DATA = '#475569';
+
+const RISK_MATCH = [
+  'match',
+  ['get', 'risk_level'],
+  'HIGH',
+  COLOR_HIGH,
+  'MODERATE',
+  COLOR_MODERATE,
+  'LOW',
+  COLOR_LOW,
+  COLOR_NO_DATA,
+];
+
+let markers = [];
 
 /**
- * Initializes the MapLibre GL map instance.
+ * Creates the MapLibre map. Call once, when the Map view is first shown.
+ *
+ * handlers:
+ *   onMapClick({ lat, lon })  — user tapped an empty part of the map
+ *   onHazardSelect(hazard)    — user tapped a hazard marker
+ *   onMapError()              — style/tile failure (e.g. offline)
  */
-export function initMap(containerId = 'map') {
+export function initMap(containerId = 'map', handlers = {}) {
   const map = new maplibregl.Map({
     container: containerId,
     style: MAP_STYLE,
-    center: [77.5946, 12.9716], // Default Bengaluru [lng, lat]
-    zoom: 5,
+    center: [74.85, 16.15], // Gokak pilot region [lng, lat]
+    zoom: 9,
+    attributionControl: true,
   });
 
-  map.addControl(new maplibregl.NavigationControl(), 'top-right');
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+
+  map.on('load', () => {
+    setupSourcesAndLayers(map);
+  });
+
+  map.on('click', (event) => {
+    if (typeof handlers.onMapClick !== 'function') {
+      return;
+    }
+    handlers.onMapClick({
+      lat: event.lngLat.lat,
+      lon: event.lngLat.lng,
+    });
+  });
+
+  map.on('error', () => {
+    if (typeof handlers.onMapError === 'function') {
+      handlers.onMapError();
+    }
+  });
+
   return map;
 }
 
-/**
- * Adds GeoJSON risk zone layers (fill & outline) to the map.
- */
-export function addRiskZoneLayer(map, geojson) {
-  const data = geojson || { type: 'FeatureCollection', features: [] };
-
+function setupSourcesAndLayers(map) {
   if (!map.getSource(RISK_SOURCE_ID)) {
     map.addSource(RISK_SOURCE_ID, {
       type: 'geojson',
-      data: data,
+      data: emptyCollection(),
     });
+  }
 
-    // Fill Layer for Risk Polygons / Buffer Zones
+  if (!map.getLayer('risk-zones-fill')) {
     map.addLayer({
       id: 'risk-zones-fill',
       type: 'fill',
       source: RISK_SOURCE_ID,
       paint: {
-        'fill-color': [
-          'match',
-          ['get', 'risk_level'],
-          'HIGH', COLOR_HIGH,
-          'MODERATE', COLOR_MODERATE,
-          'LOW', COLOR_LOW,
-          '#64748b' // Default slate gray
-        ],
-        'fill-opacity': 0.35,
+        'fill-color': RISK_MATCH,
+        'fill-opacity': 0.18,
       },
     });
+  }
 
-    // Outline Layer for Risk Zones
+  if (!map.getLayer('risk-zones-line')) {
     map.addLayer({
       id: 'risk-zones-line',
       type: 'line',
       source: RISK_SOURCE_ID,
       paint: {
-        'line-color': [
-          'match',
-          ['get', 'risk_level'],
-          'HIGH', COLOR_HIGH,
-          'MODERATE', COLOR_MODERATE,
-          'LOW', COLOR_LOW,
-          '#64748b'
-        ],
-        'line-width': 2,
+        'line-color': RISK_MATCH,
+        'line-width': 1.5,
+        'line-opacity': 0.9,
       },
     });
+  }
 
-    // Click handler for risk zone polygons
-    map.on('click', 'risk-zones-fill', (e) => {
-      if (e.features && e.features.length > 0) {
-        const props = e.features[0].properties || {};
-        const panelCard = document.getElementById('hazard-details-card');
-        if (panelCard) {
-          const riskColor =
-            props.risk_level === 'HIGH'
-              ? COLOR_HIGH
-              : props.risk_level === 'MODERATE'
-              ? COLOR_MODERATE
-              : COLOR_LOW;
-          const statusBadge = props.is_live
-            ? '<span style="color: #22c55e; font-weight: bold; font-size: 11px;">● LIVE RISK CALCULATION</span>'
-            : '<span style="color: #f59e0b; font-weight: bold; font-size: 11px;">🕒 CACHED RISK CALCULATION</span>';
+  if (!map.getSource(CELL_SOURCE_ID)) {
+    map.addSource(CELL_SOURCE_ID, {
+      type: 'geojson',
+      data: emptyCollection(),
+    });
+  }
 
-          panelCard.innerHTML = `
-            <h4 style="color: #f8fafc; font-size: 0.95rem; margin-bottom: 0.4rem;">Risk Zone: ${(props.hazard_type || 'Unknown').toUpperCase()}</h4>
-            <p style="color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.2rem;"><strong>Risk Level:</strong> <span style="color: ${riskColor}; font-weight: bold;">${props.risk_level || 'N/A'}</span></p>
-            <p style="color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.2rem;"><strong>Severity Score:</strong> ${props.severity_score ?? 'N/A'}</p>
-            <p style="color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.2rem;"><strong>Hazard ID:</strong> ${props.hazard_id || 'N/A'}</p>
-            <p style="color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.2rem;"><strong>Calculated At:</strong> ${props.calculated_at ? new Date(props.calculated_at).toLocaleString() : 'N/A'}</p>
-            <div style="background: #0f172a; padding: 0.4rem; border-radius: 4px; border: 1px solid #334155; font-size: 0.75rem; margin-top: 0.4rem;">
-              ${statusBadge}
-            </div>
-          `;
-        }
-      }
+  if (!map.getLayer('selected-cell-fill')) {
+    map.addLayer({
+      id: 'selected-cell-fill',
+      type: 'fill',
+      source: CELL_SOURCE_ID,
+      paint: {
+        'fill-color': RISK_MATCH,
+        'fill-opacity': 0.32,
+      },
     });
+  }
 
-    map.on('mouseenter', 'risk-zones-fill', () => {
-      map.getCanvas().style.cursor = 'pointer';
+  if (!map.getLayer('selected-cell-line')) {
+    map.addLayer({
+      id: 'selected-cell-line',
+      type: 'line',
+      source: CELL_SOURCE_ID,
+      paint: {
+        'line-color': RISK_MATCH,
+        'line-width': 3,
+      },
     });
-    map.on('mouseleave', 'risk-zones-fill', () => {
-      map.getCanvas().style.cursor = '';
-    });
-  } else {
-    const source = map.getSource(RISK_SOURCE_ID);
-    source.setData(data);
   }
 }
 
+function emptyCollection() {
+  return { type: 'FeatureCollection', features: [] };
+}
+
 /**
- * Updates existing GeoJSON risk zones source and telemetry counters.
+ * Replaces the regional risk-zone polygons. Safe to call after `load`.
  */
 export function updateRiskZones(map, geojson) {
-  const data = geojson || { type: 'FeatureCollection', features: [] };
+  if (!map) {
+    return;
+  }
+  const data =
+    geojson && geojson.type === 'FeatureCollection'
+      ? geojson
+      : emptyCollection();
+
   const source = map.getSource(RISK_SOURCE_ID);
   if (source) {
     source.setData(data);
-  } else {
-    addRiskZoneLayer(map, data);
   }
-
-  // Count features by risk_level from the risk engine
-  let highCount = 0;
-  let modCount = 0;
-  let lowCount = 0;
-
-  if (Array.isArray(data.features)) {
-    data.features.forEach((feature) => {
-      const risk = (feature.properties?.risk_level || '').toUpperCase();
-      if (risk === 'HIGH') highCount++;
-      else if (risk === 'MODERATE') modCount++;
-      else if (risk === 'LOW') lowCount++;
-    });
-  }
-
-  const elHigh = document.getElementById('count-high');
-  const elMod = document.getElementById('count-moderate');
-  const elLow = document.getElementById('count-low');
-  if (elHigh) elHigh.textContent = highCount;
-  if (elMod) elMod.textContent = modCount;
-  if (elLow) elLow.textContent = lowCount;
-
-  const mapElHigh = document.getElementById('map-count-high');
-  const mapElMod = document.getElementById('map-count-moderate');
-  const mapElLow = document.getElementById('map-count-low');
-  if (mapElHigh) mapElHigh.textContent = highCount;
-  if (mapElMod) mapElMod.textContent = modCount;
-  if (mapElLow) mapElLow.textContent = lowCount;
 }
 
 /**
- * Renders neutral hazard point markers on the map using verified Hazard fields.
- * Markers do NOT carry risk ratings or severity scores.
+ * Draws the grid cell returned by /api/risk. An empty FeatureCollection is
+ * written for outside-coverage / no-data responses so a previous cell can
+ * never be mistaken for the new answer.
  */
-export function renderHazardMarkers(map, hazards, onSelectHazard) {
-  const existing = document.querySelectorAll('.hazard-marker');
-  existing.forEach((el) => el.remove());
+export function showSelectedCell(map, payload) {
+  if (!map) {
+    return;
+  }
+  const source = map.getSource(CELL_SOURCE_ID);
+  if (!source) {
+    return;
+  }
 
-  const hazardList = Array.isArray(hazards)
-    ? hazards
-    : (Array.isArray(hazards?.hazards) ? hazards.hazards : []);
+  const geometry = payload && payload.affected_area;
+  const drawable =
+    geometry &&
+    typeof geometry === 'object' &&
+    (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') &&
+    Array.isArray(geometry.coordinates);
 
-  hazardList.forEach((hazard) => {
-    // Skip hazards missing valid coordinates
-    if (typeof hazard?.latitude !== 'number' || typeof hazard?.longitude !== 'number') {
+  if (!drawable) {
+    source.setData(emptyCollection());
+    return;
+  }
+
+  source.setData({
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        geometry,
+        properties: {
+          risk_level: payload.risk_level || null,
+          severity_score:
+            typeof payload.severity_score === 'number'
+              ? payload.severity_score
+              : null,
+          is_live: payload.is_live === true,
+        },
+      },
+    ],
+  });
+}
+
+export function clearSelectedCell(map) {
+  if (!map) {
+    return;
+  }
+  const source = map.getSource(CELL_SOURCE_ID);
+  if (source) {
+    source.setData(emptyCollection());
+  }
+}
+
+/**
+ * Renders neutral hazard point markers. Markers do not carry a risk rating.
+ */
+export function renderHazardMarkers(map, hazards, onSelect) {
+  if (!map) {
+    return;
+  }
+
+  markers.forEach((marker) => marker.remove());
+  markers = [];
+
+  const list = Array.isArray(hazards) ? hazards : [];
+
+  list.forEach((hazard) => {
+    if (
+      typeof hazard?.latitude !== 'number' ||
+      typeof hazard?.longitude !== 'number'
+    ) {
       return;
     }
 
-    const el = document.createElement('div');
-    el.className = 'hazard-marker';
+    const element = document.createElement('div');
+    element.className = 'hazard-marker';
+    element.setAttribute('role', 'img');
+    element.setAttribute(
+      'aria-label',
+      `${hazard.hazard_type || 'Hazard'} marker`
+    );
 
-    const displayType = (hazard?.hazard_type ?? 'Event').toUpperCase();
-    const source = hazard?.source ?? 'Unknown Source';
-    const timestamp = hazard?.timestamp
-      ? new Date(hazard.timestamp).toLocaleString()
-      : (hazard?.created_at ? new Date(hazard.created_at).toLocaleString() : 'N/A');
+    const popup = new maplibregl.Popup({ offset: 16, closeButton: true }).setDOMContent(
+      buildPopupContent(hazard)
+    );
 
-    const magnitudeRow = hazard?.magnitude != null
-      ? `<p style="margin: 3px 0; font-size: 12px;"><strong>Magnitude:</strong> ${hazard.magnitude}</p>`
-      : '';
-    const probRow = hazard?.probability != null
-      ? `<p style="margin: 3px 0; font-size: 12px;"><strong>Probability:</strong> ${hazard.probability}%</p>`
-      : '';
-
-    const popupHTML = `
-      <div style="color: #0f172a; font-family: sans-serif; padding: 4px; min-width: 180px;">
-        <div style="margin-bottom: 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;">
-          <strong style="font-size: 13px;">${displayType}</strong>
-        </div>
-        <p style="margin: 3px 0; font-size: 12px;"><strong>Source:</strong> ${source}</p>
-        <p style="margin: 3px 0; font-size: 12px;"><strong>Time:</strong> ${timestamp}</p>
-        ${magnitudeRow}
-        ${probRow}
-      </div>
-    `;
-
-    const popup = new maplibregl.Popup({ offset: 25 }).setHTML(popupHTML);
-
-    el.addEventListener('click', () => {
-      const panelCard = document.getElementById('hazard-details-card');
-      if (panelCard) {
-        let extrasHTML = '';
-        if (hazard.specific_data && typeof hazard.specific_data === 'object') {
-          const keys = Object.keys(hazard.specific_data);
-          if (keys.length > 0) {
-            extrasHTML = keys
-              .map((k) => `<p style="color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.2rem;"><strong>${k}:</strong> ${hazard.specific_data[k]}</p>`)
-              .join('');
-          }
-        }
-
-        panelCard.innerHTML = `
-          <h4 style="color: #f8fafc; font-size: 0.95rem; margin-bottom: 0.4rem;">${displayType}</h4>
-          <p style="color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.2rem;"><strong>Source:</strong> ${source}</p>
-          <p style="color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.2rem;"><strong>Timestamp:</strong> ${timestamp}</p>
-          ${hazard.magnitude != null ? `<p style="color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.2rem;"><strong>Magnitude:</strong> ${hazard.magnitude}</p>` : ''}
-          ${hazard.probability != null ? `<p style="color: #94a3b8; font-size: 0.8rem; margin-bottom: 0.2rem;"><strong>Probability:</strong> ${hazard.probability}%</p>` : ''}
-          ${extrasHTML}
-          <p style="color: #64748b; font-size: 0.75rem; margin-top: 0.4rem;">Coordinates: ${hazard.latitude.toFixed(4)}, ${hazard.longitude.toFixed(4)}</p>
-        `;
-      }
-      if (onSelectHazard) onSelectHazard(hazard);
-    });
-
-    new maplibregl.Marker({ element: el })
+    const marker = new maplibregl.Marker({ element })
       .setLngLat([hazard.longitude, hazard.latitude])
       .setPopup(popup)
       .addTo(map);
+
+    element.addEventListener('click', () => {
+      if (typeof onSelect === 'function') {
+        onSelect(hazard);
+      }
+    });
+
+    markers.push(marker);
+  });
+}
+
+function buildPopupContent(hazard) {
+  const root = document.createElement('div');
+  root.className = 'hazard-popup';
+
+  const title = document.createElement('strong');
+  title.textContent = String(hazard.hazard_type || 'Hazard').toUpperCase();
+  root.appendChild(title);
+
+  const rows = [
+    ['Source', hazard.source || 'Unknown source'],
+    [
+      'Time',
+      hazard.timestamp
+        ? new Date(hazard.timestamp).toLocaleString()
+        : hazard.created_at
+          ? new Date(hazard.created_at).toLocaleString()
+          : 'Unknown',
+    ],
+  ];
+
+  if (hazard.magnitude != null) {
+    rows.push(['Magnitude', hazard.magnitude]);
+  }
+  if (hazard.probability != null) {
+    rows.push(['Probability', `${hazard.probability}%`]);
+  }
+
+  rows.forEach(([label, value]) => {
+    const row = document.createElement('p');
+    const strong = document.createElement('span');
+    strong.className = 'hazard-popup-label';
+    strong.textContent = `${label}: `;
+    row.appendChild(strong);
+    row.appendChild(document.createTextNode(String(value)));
+    root.appendChild(row);
+  });
+
+  const note = document.createElement('small');
+  note.textContent = 'Hazard event — no risk rating attached.';
+  root.appendChild(note);
+
+  return root;
+}
+
+/**
+ * Shows whether the basemap is reachable. Data layers stay; tiles cannot.
+ */
+export function setMapOnlineState(map, online) {
+  if (!map) {
+    return;
+  }
+  const container = map.getContainer();
+  if (container) {
+    container.classList.toggle('is-offline', !online);
+  }
+}
+
+/**
+ * Moves the map to a point without yanking the view for nearby taps.
+ */
+export function flyToPoint(map, lon, lat) {
+  if (!map) {
+    return;
+  }
+  const current = map.getZoom();
+  const target = current < 10 ? 10 : current;
+  map.easeTo({
+    center: [lon, lat],
+    zoom: target,
+    duration: 600,
   });
 }
