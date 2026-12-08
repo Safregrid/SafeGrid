@@ -148,34 +148,26 @@ way:
    the last risk answer is served labelled `CACHED` with its timestamp
    (see `docs/OFFLINE.md`) — never a guessed level.
 
-## Split free-tier deployment (Vercel frontend + Render backend)
+## Single-service Render deployment (free demo)
 
-Zero-cost demo hosting that keeps the single-origin deployment above as
-the production shape. The frontend is a static site, so it sits on Vercel's
-CDN (never sleeps, no instance-hours); only the FastAPI backend runs on
-Render's free tier, where it sleeps after ~15 idle minutes and wakes on
-the next request (~1 min). `render.yaml` (repo root) defines that backend
-service; `vercel.json` (repo root) points Vercel at `frontend/`.
+Zero-cost demo hosting as **one** service: the existing multi-stage
+`Dockerfile` builds the PWA, then FastAPI serves `frontend/dist` and
+`/api` from the same origin — the production shape above, no split, no
+CORS, no env vars. `render.yaml` (repo root) defines it as a free-tier
+Docker web service; the image honours Render's `$PORT` and runs exactly
+one uvicorn worker (see "Why this shape").
 
-1. **Vercel first.** Import this repo and deploy once *without* any env
-   vars — the shell loads, API calls fail (expected at this stage). Leave
-   the Root Directory at the repo root: `vercel.json` already builds
-   `frontend/` (`npm ci` + `npm run build` → `frontend/dist`). Do not
-   *also* set Root Directory to `frontend/`. Note your domain,
-   e.g. `safegrid.vercel.app`.
-2. **Render backend.** Dashboard → New → Blueprint → this repo. When
-   prompted, set `ALLOWED_ORIGINS` to the exact Vercel origin, no trailing
-   slash (`https://safegrid.vercel.app`). Plain or comma-separated values
-   both parse. Note the service URL, e.g.
-   `https://safegrid-api.onrender.com`.
-3. **Point the frontend at the API.** In Vercel → Settings → Environment
-   Variables set `VITE_API_BASE_URL` (Production) to
-   `https://<render-service>/api`, then **redeploy** — the value is baked
-   in at build time (`frontend/src/api/client.js`). Verify: open the
-   Vercel URL, Detect Location, header pill reads `LIVE`.
-4. **Uptime bot.** One UptimeRobot HTTP(s) monitor on
-   `https://<render-service>/health` at the free 5-minute interval keeps
-   the backend awake. Render free gives 750 instance-hours/workspace/month
+1. **Deploy.** Dashboard → New → Blueprint → this repo (select the
+   feature branch until the PR merges). The Blueprint applies
+   `render.yaml` as-is; if the name `safegrid` is taken, Render suggests
+   an alternative — use whatever `*.onrender.com` URL it assigns. First
+   build takes a few minutes (`npm ci` + `pip install` in the image).
+2. **Verify.** Open the service URL: the UI loads same-origin, `/health`
+   returns `{"status":"ok"}`, Detect Location reads `LIVE`. Then the
+   Android install + airplane-mode test from step 4 above.
+3. **Uptime bot.** One UptimeRobot HTTP(s) monitor on
+   `https://<service>/health` at the free 5-minute interval keeps the
+   service awake. Render free gives 750 instance-hours/workspace/month
    *shared across services*: one 24/7 service uses ~720–744, so a second
    always-pinged service in the same workspace exhausts both mid-month.
    Chosen arrangement for the joint demo: SafeGrid's bot **on**, the other
@@ -183,15 +175,14 @@ service; `vercel.json` (repo root) points Vercel at `frontend/`.
    and wakes on its first request during its own demo slot (~1 min wait,
    acceptable). Check Dashboard → Usage if either service looks suspended.
 
-Free-tier caveats, all demo-acceptable: the SQLite file lives on the
-ephemeral filesystem and is wiped on spin-down/restart/redeploy — the
-startup grid refresh and on-demand scoring in `GET /api/risk` rebuild what
-a session needs, but no history persists between sleeps. Pre-warm by
-opening `/health` (or leaving the bot on) 5–10 minutes before presenting;
-the first request after a sleep pays the ~1-minute wake. Offline behaviour
-is same-origin by *pathname*, so split-origin API caching in the service
-worker still matches `/api/...` — verify with the airplane-mode test on
-the real phone after deploying.
+Free-tier caveats, all demo-acceptable: the first page load after a
+sleep waits ~1 minute for the whole service (UI included) to wake —
+pre-warm by opening `/health` 5–10 minutes before presenting, or leave
+the bot on for the demo window. The SQLite file (`/data/safegrid.db` in
+the image) lives on the ephemeral filesystem and is wiped on
+spin-down/restart/redeploy — the startup grid refresh and on-demand
+scoring in `GET /api/risk` rebuild what a session needs, but no history
+persists between sleeps.
 
 ## Updating
 
@@ -254,4 +245,4 @@ docker compose start app
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-07 | Single-origin production deployment: FastAPI serves `frontend/dist` (API-only fallback when absent), PWA icons added, `VITE_API_BASE_URL` for split-origin builds, `SAFEGRID_DB_PATH` for volume-backed SQLite, multi-stage `Dockerfile` + Compose/Caddy reference deployment | Person 1 |
-| 2026-12-08 | Split free-tier demo deployment: root `vercel.json` (frontend-only build) + `render.yaml` Blueprint (`SERVE_FRONTEND=false`, `/health` check) with UptimeRobot keep-alive guidance for the shared 750h allowance; fix `ALLOWED_ORIGINS` parsing to accept the plain/comma-separated forms `docker-compose.yml` and `backend/.env.example` already used (previously crashed `Settings()` at import) | Person 1 |
+| 2026-12-08 | Single-service Render free demo deployment: root `render.yaml` Blueprint (existing multi-stage `Dockerfile`, plan free, `/health` check, PWA + API same-origin, no env vars) with UptimeRobot keep-alive guidance for the shared 750h allowance (SafeGrid bot on, Hackoasis bot paused); fix `ALLOWED_ORIGINS` parsing to accept the plain/comma-separated forms `docker-compose.yml` and `backend/.env.example` already used (previously crashed `Settings()` at import) | Person 1 |

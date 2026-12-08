@@ -1,30 +1,29 @@
-# Render Blueprint for the SafeGrid backend (split deployment, docs/DEPLOY.md).
-# Dashboard -> New -> Blueprint -> pick this repo. One Docker web service;
-# the frontend lives on Vercel (see vercel.json), so this serves API only.
+# Render Blueprint for SafeGrid as ONE service (docs/DEPLOY.md).
+# Dashboard -> New -> Blueprint -> pick this repo (branch
+# chore/render-single-service-deploy until the PR merges).
+#
+# The existing multi-stage Dockerfile builds the PWA and FastAPI then
+# serves frontend/dist + /api from the same origin (one worker, pattern
+# from docs/DEPLOY.md "Why this shape"). No env vars are needed:
+# SERVE_FRONTEND defaults to true, the image sets FRONTEND_DIST_DIR and
+# SAFEGRID_DB_PATH=/data/safegrid.db, and same-origin requests need no
+# CORS configuration. The image honours Render's $PORT.
 #
 # Free tier: this service sleeps after ~15 min idle and wakes on the next
-# request (~1 min). Point an uptime bot at /health to keep it awake during
-# a demo window only — 24/7 pinging plus another always-awake service in
-# the same workspace exceeds the 750 instance-hours/month free allowance.
-# SQLite (/data/safegrid.db in the image) is on the ephemeral filesystem:
-# it is wiped on spin-down/restart/redeploy. The startup grid refresh and
-# on-demand scoring in GET /api/risk rebuild what the demo needs.
+# request (~1 min — the first page load after a sleep waits for it).
+# Point an uptime bot at /health every 5 minutes to keep it awake.
+# Render free gives 750 instance-hours/workspace/month shared across
+# services: one 24/7 service uses ~720-744, so do not also keep a second
+# service in the same workspace awake 24/7 — let it sleep and wake on
+# its first request instead (the joint-demo arrangement in DEPLOY.md).
+# SQLite is on the ephemeral filesystem: wiped on spin-down/restart/
+# redeploy. The startup grid refresh and on-demand scoring in
+# GET /api/risk rebuild what a session needs.
 services:
   - type: web
-    name: safegrid-api
+    name: safegrid
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    envVars:
-      # Frontend is served by Vercel, not FastAPI (single-origin serving
-      # stays the default for the Docker/Caddy deployment in DEPLOY.md).
-      - key: SERVE_FRONTEND
-        value: "false"
-      # Exact Vercel origin, no trailing slash. Prompted in the dashboard
-      # because the *.vercel.app subdomain is only known after the Vercel
-      # project exists. Plain URL or comma-separated list both parse
-      # (see Settings._parse_allowed_origins).
-      - key: ALLOWED_ORIGINS
-        sync: false
