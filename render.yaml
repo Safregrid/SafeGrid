@@ -1,0 +1,30 @@
+# Render Blueprint for the SafeGrid backend (split deployment, docs/DEPLOY.md).
+# Dashboard -> New -> Blueprint -> pick this repo. One Docker web service;
+# the frontend lives on Vercel (see vercel.json), so this serves API only.
+#
+# Free tier: this service sleeps after ~15 min idle and wakes on the next
+# request (~1 min). Point an uptime bot at /health to keep it awake during
+# a demo window only — 24/7 pinging plus another always-awake service in
+# the same workspace exceeds the 750 instance-hours/month free allowance.
+# SQLite (/data/safegrid.db in the image) is on the ephemeral filesystem:
+# it is wiped on spin-down/restart/redeploy. The startup grid refresh and
+# on-demand scoring in GET /api/risk rebuild what the demo needs.
+services:
+  - type: web
+    name: safegrid-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      # Frontend is served by Vercel, not FastAPI (single-origin serving
+      # stays the default for the Docker/Caddy deployment in DEPLOY.md).
+      - key: SERVE_FRONTEND
+        value: "false"
+      # Exact Vercel origin, no trailing slash. Prompted in the dashboard
+      # because the *.vercel.app subdomain is only known after the Vercel
+      # project exists. Plain URL or comma-separated list both parse
+      # (see Settings._parse_allowed_origins).
+      - key: ALLOWED_ORIGINS
+        sync: false

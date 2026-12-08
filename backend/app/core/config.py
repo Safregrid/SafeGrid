@@ -7,9 +7,12 @@ Person 1 owns this file.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from typing import Annotated
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -52,8 +55,24 @@ class Settings(BaseSettings):
     # OPEN: database_url is not set until the database is chosen.
     database_url: str | None = None
 
-    # Comma-separated string → list of strings
-    allowed_origins: list[str] = ["http://localhost:5173"]
+    # Comma-separated string → list of strings (backend/.env.example's
+    # documented form). A plain "https://..." value used to crash Settings
+    # at import — pydantic-settings JSON-decodes list fields from env
+    # before validators run — which is exactly the form
+    # docker-compose.yml sets. NoDecode hands the raw string to the
+    # validator below; accept JSON lists too, so every spelling works in
+    # every deployment file.
+    allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def _parse_allowed_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip()
+            if stripped.startswith("["):
+                return json.loads(stripped)
+            return [origin.strip() for origin in stripped.split(",") if origin.strip()]
+        return value
 
     # --- Regional risk grid (docs/RISK_MODEL.md § 4.1) ----------------------
     # The pilot region is CONFIG, not code: repointing SafeGrid at a different
