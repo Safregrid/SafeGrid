@@ -7,7 +7,25 @@
  * in UI components.
  */
 
-const BASE_URL = "/api";
+/**
+ * API prefix, including the "/api" path.
+ *
+ * Default "/api" assumes the frontend is served from the same origin as
+ * the backend — true for `npm run dev`/`preview` (Vite proxy) and for the
+ * production deployment, where FastAPI serves the built frontend itself
+ * (see backend/app/main.py, docs/DEPLOY.md). That same-origin default is
+ * what keeps the service worker's offline caching working unchanged.
+ *
+ * Set VITE_API_BASE_URL only when the API lives on a different origin
+ * (e.g. a future app-shell wrapper), to the full prefix:
+ *   VITE_API_BASE_URL=https://api.example.org/api
+ */
+const configuredBaseUrl = import.meta.env?.VITE_API_BASE_URL;
+const BASE_URL = (
+  typeof configuredBaseUrl === "string" && configuredBaseUrl.trim()
+    ? configuredBaseUrl.trim()
+    : "/api"
+).replace(/\/+$/, "");
 
 /**
  * Fetches active hazards from the backend.

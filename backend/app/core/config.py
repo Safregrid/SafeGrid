@@ -7,6 +7,8 @@ Person 1 owns this file.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +21,30 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     log_level: str = "INFO"
+
+    # --- Frontend serving (production single-origin deployment) ----------
+    # When True (the default) the app also serves the built PWA from
+    # frontend/dist, so one HTTPS origin carries both the UI and /api.
+    # That is what makes the app installable on Android: the phone gets
+    # the page, the manifest and the service worker from the same origin
+    # as the API it calls. If the directory is absent (fresh CI checkout,
+    # backend-only development) serving is skipped with a warning and the
+    # API behaves exactly as before. Set SERVE_FRONTEND=false to force
+    # API-only mode even when a build exists.
+    serve_frontend: bool = True
+    # Where the built frontend lives. None -> <repo root>/frontend/dist.
+    # The Docker image sets this explicitly (FRONTEND_DIST_DIR); a
+    # relative value is resolved against the working directory.
+    frontend_dist_dir: str | None = None
+
+    @property
+    def frontend_dist_path(self) -> Path:
+        if self.frontend_dist_dir:
+            path = Path(self.frontend_dist_dir).expanduser()
+            return path.resolve() if path.is_absolute() else (Path.cwd() / path).resolve()
+        # This file is backend/app/core/config.py, so parents[3] is the
+        # repo root (core -> app -> backend -> root).
+        return Path(__file__).resolve().parents[3] / "frontend" / "dist"
 
     usgs_feed_url: str = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary"
     open_meteo_url: str = "https://api.open-meteo.com/v1"

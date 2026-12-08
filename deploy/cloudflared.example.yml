@@ -1,0 +1,14 @@
+# Example named-tunnel config for ~/.cloudflared/config.yml
+# (see docs/DEPLOY.md — "Permanent URL"). Never commit the real file:
+# replace the placeholders with your tunnel UUID / credentials path /
+# hostname, and keep it in ~/.cloudflared/, outside the repo.
+
+tunnel: <YOUR-TUNNEL-UUID>
+credentials-file: /Users/rajat/.cloudflared/<YOUR-TUNNEL-UUID>.json
+
+ingress:
+  - hostname: safegrid.example.com
+    service: http://localhost:8000
+  # Catch-all: anything that is not the hostname above gets a 404
+  # instead of being forwarded to the app.
+  - service: http_status:404

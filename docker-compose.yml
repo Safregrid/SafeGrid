@@ -1,0 +1,42 @@
+# SafeGrid production deployment: app + Caddy (automatic HTTPS).
+# See docs/DEPLOY.md. Copy .env.example to .env and set DOMAIN first.
+services:
+  app:
+    build:
+      context: .
+      args:
+        # Empty = same-origin "/api" (the normal single-origin deploy).
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+    image: safegrid:local
+    restart: unless-stopped
+    environment:
+      # Same-origin in production; only matters if the frontend is ever
+      # split onto another origin (see VITE_API_BASE_URL above).
+      ALLOWED_ORIGINS: https://${DOMAIN:?Set DOMAIN in .env - see .env.example}
+      FRONTEND_DIST_DIR: /app/frontend/dist
+      SAFEGRID_DB_PATH: /data/safegrid.db
+    volumes:
+      - safegrid-data:/data
+    # Not published: Caddy is the only door in, and it terminates TLS.
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env - see .env.example}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  safegrid-data:
+  caddy-data:
+  caddy-config:

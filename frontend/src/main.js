@@ -913,6 +913,22 @@ function initGuidelines() {
 /* -------------------------------------------------------------------------- */
 
 function boot() {
+  // Ask the browser to treat this origin's storage (Cache Storage shell +
+  // IndexedDB snapshots) as persistent: without it Chrome *may* evict
+  // both under storage pressure for a rarely used site. Best-effort —
+  // the browser grants it by heuristic (installed PWA, engagement) and
+  // resolving false just means "evictable", never an error.
+  if (navigator.storage && typeof navigator.storage.persist === 'function') {
+    navigator.storage
+      .persist()
+      .then((granted) => {
+        if (granted) {
+          console.log('SafeGrid: persistent storage granted');
+        }
+      })
+      .catch(() => {});
+  }
+
   if (SW_REGISTRATION_ENABLED && 'serviceWorker' in navigator) {
     const register = () => {
       navigator.serviceWorker

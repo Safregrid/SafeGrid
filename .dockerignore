@@ -1,0 +1,18 @@
+.git
+.github
+.pytest_cache
+**/__pycache__
+**/.venv
+**/node_modules
+**/dist
+**/.vite
+# Secrets and local state must never be baked into the image; in
+# particular the development database (which also has .bak-* copies).
+.env
+*.env.local
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+backend/safegrid.db*
+.DS_Store
