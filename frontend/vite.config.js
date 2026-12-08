@@ -19,11 +19,37 @@ export default defineConfig({
       manifest: {
         name: "SafeGrid",
         short_name: "SafeGrid",
+        id: "/",
         description: "Disaster preparedness and risk zone map",
         theme_color: "#1a1a2e",
         background_color: "#1a1a2e",
         display: "standalone",
         start_url: "/",
+        scope: "/",
+        // PNGs live in frontend/public/icons/ (copied verbatim to dist/).
+        // Chrome/Android installability needs a 192px and a 512px icon;
+        // the maskable variant keeps the glyph inside the safe circle
+        // Android applies when it crops the icon to an adaptive shape.
+        icons: [
+          {
+            src: "/icons/pwa-192x192.png",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: "/icons/pwa-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: "/icons/pwa-maskable-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
       },
     }),
   ],

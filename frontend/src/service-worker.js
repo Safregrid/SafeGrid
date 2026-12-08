@@ -35,9 +35,9 @@ import {
   markPointRiskCached,
 } from "./offline/policy.js";
 
-const SW_VERSION = "offline-v5";
-const SHELL_CACHE = "safegrid-shell-v5";
-const RUNTIME_CACHE = "safegrid-runtime-v5";
+const SW_VERSION = "offline-v6";
+const SHELL_CACHE = "safegrid-shell-v6";
+const RUNTIME_CACHE = "safegrid-runtime-v6";
 
 const MANIFEST = self.__WB_MANIFEST || [];
 const PRECACHE_URLS = MANIFEST.map((entry) =>
@@ -50,7 +50,19 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL_CACHE);
-      await cache.addAll(PRECACHE_URLS);
+      // Cache entries individually (plus "/" so a navigation to the root
+      // matches directly) instead of cache.addAll(): addAll is atomic,
+      // so one failed asset — a tunnel hiccup while the worker installs,
+      // a renamed icon — used to reject the whole install and leave the
+      // app with NO offline shell at all. allSettled keeps every entry
+      // that did load; the missing ones are logged, not fatal.
+      const urls = [...new Set(["/", ...PRECACHE_URLS])];
+      const results = await Promise.allSettled(urls.map((url) => cache.add(url)));
+      results.forEach((result, index) => {
+        if (result.status === "rejected") {
+          console.warn(`SafeGrid precache failed for ${urls[index]}:`, result.reason);
+        }
+      });
       await self.skipWaiting();
     })()
   );
@@ -194,8 +206,15 @@ async function handleShell(request) {
   }
 
   if (request.mode === "navigate") {
+    // Offline refresh: the navigation URL is "/" but the precached entry
+    // is "/index.html" — fall back to either, in any cache, before
+    // giving up. This branch is the whole offline-refresh story.
     const shell = await caches.open(SHELL_CACHE);
-    const index = (await shell.match("/index.html")) || (await shell.match("/"));
+    const index =
+      (await shell.match("/index.html", { ignoreVary: true })) ||
+      (await shell.match("/", { ignoreVary: true })) ||
+      (await caches.match("/index.html", { ignoreVary: true })) ||
+      (await caches.match("/", { ignoreVary: true }));
     if (index) {
       return index;
     }

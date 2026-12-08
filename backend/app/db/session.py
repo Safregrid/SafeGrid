@@ -7,13 +7,23 @@ Manages connections to the SQLite database.
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Generator
 
-# By default, store safegrid.db in the backend root or project directory
-DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent.parent / "safegrid.db"
+# By default, store safegrid.db in the backend root or project directory.
+# SAFEGRID_DB_PATH overrides it (e.g. /data/safegrid.db on a deployment
+# volume — see docs/DEPLOY.md), so the database survives image rebuilds
+# and container restarts instead of living in the ephemeral image layer.
+# Read once at import time, like the rest of the process configuration.
+_env_db_path = os.environ.get("SAFEGRID_DB_PATH", "").strip()
+DEFAULT_DB_PATH = (
+    Path(_env_db_path).expanduser()
+    if _env_db_path
+    else Path(__file__).resolve().parent.parent.parent / "safegrid.db"
+)
 
 
 class Database:
@@ -21,6 +31,10 @@ class Database:
 
     def __init__(self, db_path: Path | str = DEFAULT_DB_PATH):
         self.db_path = str(db_path)
+        if self.db_path != ":memory:":
+            # A deployment volume mount point (e.g. /data) may need its
+            # parent created for it; an existing directory is a no-op.
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         self._memory_conn: sqlite3.Connection | None = None
         if self.db_path == ":memory:":
             # Keep one shared connection alive for in-memory databases

@@ -30,7 +30,7 @@ Offline mode **serves cached data only**. It never invents, extrapolates, or est
 
 The service worker is bundled with Vite via `vite-plugin-pwa` in **`injectManifest`** mode (`frontend/vite.config.js`, `filename: "service-worker.js"`), so `frontend/src/service-worker.js` is our own source and is registered by `frontend/src/main.js` as `/service-worker.js`.
 
-Cache names are versioned (`offline-v4` → `safegrid-shell-v4` / `safegrid-runtime-v4`); bumping the version in `service-worker.js` retires old caches on activation.
+Cache names are versioned (`offline-v6` → `safegrid-shell-v6` / `safegrid-runtime-v6`); bumping the version in `service-worker.js` retires old caches on activation.
 
 | Resource | Strategy | Reason |
 | --- | --- | --- |
@@ -168,3 +168,4 @@ Out of scope for the MVP. If user-queued actions are added later, they will be q
 | 2026-10-21 | **Stale refresh (P4 to note):** `/api/risk` now also **re-scores a stale cell** on demand — a cell older than the 3 h TTL is measured again before it is served, instead of being presented as current. A failed refresh keeps the stale cell (`is_live: false`) rather than degrading to `no_data`; concurrent questions about one square cause a single fetch. States, `cell_id` keying and `is_live` derivation unchanged. **Worth noting for the service worker:** this refresh is server-side, so it only happens when the client actually reaches the API — a client answering from its own cache still shows the cached value until it is online, so the client-side cadence (P3/P4) is what makes this refresh visible | Person 1 |
 | 2026-10-13 | Documented implemented strategy; added `/api/hazards` caching + per-hazard `is_live:false`; added `STALE_AFTER_MS`; added `preview.proxy` | Person 4 |
 | 2026-10-11 | Initial placeholder | Person 4 |
+| 2026-12-08 | SW v6 hardening (demo-day fix): precache entries individually with `allSettled` (one failed asset no longer rejects the whole install and leaves no shell), precache `/` alongside `/index.html`, and the offline-navigation fallback now also matches across all caches. Triggered by an offline refresh on Android returning the browser error page instead of the app shell | Person 1 (for Person 4 review) |

@@ -7,6 +7,8 @@ Person 1 owns this file.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +21,30 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     log_level: str = "INFO"
+
+    # --- Frontend serving (production single-origin deployment) ----------
+    # When True (the default) the app also serves the built PWA from
+    # frontend/dist, so one HTTPS origin carries both the UI and /api.
+    # That is what makes the app installable on Android: the phone gets
+    # the page, the manifest and the service worker from the same origin
+    # as the API it calls. If the directory is absent (fresh CI checkout,
+    # backend-only development) serving is skipped with a warning and the
+    # API behaves exactly as before. Set SERVE_FRONTEND=false to force
+    # API-only mode even when a build exists.
+    serve_frontend: bool = True
+    # Where the built frontend lives. None -> <repo root>/frontend/dist.
+    # The Docker image sets this explicitly (FRONTEND_DIST_DIR); a
+    # relative value is resolved against the working directory.
+    frontend_dist_dir: str | None = None
+
+    @property
+    def frontend_dist_path(self) -> Path:
+        if self.frontend_dist_dir:
+            path = Path(self.frontend_dist_dir).expanduser()
+            return path.resolve() if path.is_absolute() else (Path.cwd() / path).resolve()
+        # This file is backend/app/core/config.py, so parents[3] is the
+        # repo root (core -> app -> backend -> root).
+        return Path(__file__).resolve().parents[3] / "frontend" / "dist"
 
     usgs_feed_url: str = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary"
     open_meteo_url: str = "https://api.open-meteo.com/v1"
@@ -33,25 +59,26 @@ class Settings(BaseSettings):
     # The pilot region is CONFIG, not code: repointing SafeGrid at a different
     # community later must be an environment variable, never a code change.
     #
-    # WORKING ASSUMPTION — not a confirmed decision. The defaults are a ~33 km
-    # box around Gokak (Belagavi district), chosen only because the KSDMA action
-    # plan lists Gokak as a Very High flood-risk area. The guide has not
-    # confirmed the pilot village. Override in .env once it is agreed.
+    # PILOT: Gokak (Belagavi district, Karnataka) — confirmed. The Ghataprabha
+    # river runs through it, KSDMA lists it as a Very High flood-risk area, and
+    # it has documented floods (2019, 2020, 2023) to validate the model against.
     grid_cell_size_deg: float = 0.1  # ~11 km = Open-Meteo's model resolution; no invented precision
     grid_region_name: str = "gokak-pilot"
+
+    # The region is described the way a user describes where they live: a point
+    # plus a radius. When both centre values are set they win over the bounding
+    # box below. See app/ingestion/region.py — this is a coverage parameter
+    # (what we look at), not a risk threshold.
+    grid_center_lat: float | None = 16.17  # Gokak town
+    grid_center_lon: float | None = 74.82
+    grid_radius_km: float = 20.0
+
+    # Fallback region, used only when grid_center_lat/lon are unset. Roughly the
+    # same Gokak area, so clearing the centre does not silently move the pilot.
     grid_min_lat: float = 16.0
     grid_min_lon: float = 74.7
     grid_max_lat: float = 16.3
     grid_max_lon: float = 75.0
-
-    # The region can instead be described the way a user describes where they
-    # live: a point plus a radius. When both centre values are set they win
-    # over the bounding box above. See app/ingestion/region.py — this is a
-    # coverage parameter (what we look at), not a risk threshold.
-    # WORKING ASSUMPTION, same caveat as the box: unset by default.
-    grid_center_lat: float | None = None
-    grid_center_lon: float | None = None
-    grid_radius_km: float = 20.0
 
     grid_window_hours: int = 24  # peak-hour scoring window (P2's DEFAULT_WINDOW_HOURS)
     # Refresh cadence for the scheduled runner. Must stay BELOW P4's

@@ -8,10 +8,12 @@ Add routers here as subsystems are implemented.
 import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 from typing import AsyncIterator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 
 from app.core.config import settings
 from app.db import init_db
@@ -121,5 +123,80 @@ app.include_router(data_router, prefix="/api")
 app.include_router(hazards_router, prefix="/api")
 app.include_router(risk_zones_router, prefix="/api")
 app.include_router(risk_router, prefix="/api")
+
+
+# ---------------------------------------------------------------------------
+# Frontend serving (production single-origin deployment, docs/DEPLOY.md)
+#
+# Registered LAST, after every API router, so /api/*, /health and /docs
+# always win. Everything else is served from the built frontend
+# (frontend/dist): real files directly, unknown paths fall back to
+# index.html. One HTTPS origin for UI + API is what lets Android Chrome
+# install SafeGrid as a PWA and lets the service worker cache /api
+# responses under the same origin it already assumes.
+#
+# If the build is absent (backend-only development, the backend CI job)
+# nothing is registered and the API behaves exactly as before.
+# ---------------------------------------------------------------------------
+
+# First path segments that belong to the API/framework, never to the SPA.
+_RESERVED_FIRST_SEGMENTS = frozenset({"api", "health", "docs", "redoc", "openapi.json"})
+# Files that must be revalidated every load: the app shell entry point
+# (a stale index would pin old asset hashes) and the service worker
+# itself (a stale one would pin the old offline behaviour).
+_NO_CACHE_FILES = frozenset({"index.html", "service-worker.js", "manifest.webmanifest"})
+
+
+def _mount_frontend(app: FastAPI, dist_dir: Path) -> bool:
+    """
+    Serve the built frontend from ``dist_dir``; return False if unusable.
+
+    Split out from module level so tests can mount a temporary build on a
+    throwaway app instead of depending on whatever frontend/dist happens
+    to contain on the developer's machine.
+    """
+    dist_dir = Path(dist_dir).resolve()
+    index_file = dist_dir / "index.html"
+    if not index_file.is_file():
+        logger.warning(
+            "frontend build not found at %s; serving API only "
+            "(run `npm run build` in frontend/ for the single-origin deployment)",
+            dist_dir,
+        )
+        return False
+
+    # api_route (not get) so HEAD is allowed explicitly: static file
+    # serving is expected to answer HEAD like any static host would.
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+    async def serve_frontend(full_path: str):
+        first_segment = full_path.split("/", 1)[0]
+        if first_segment in _RESERVED_FIRST_SEGMENTS:
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+
+        target = index_file
+        if full_path:
+            candidate = (dist_dir / full_path).resolve()
+            # Refuse anything that escapes the build directory (..,
+            # encoded traversal, absolute paths) — it falls back to the
+            # app shell rather than leaking a file.
+            if candidate.is_file() and candidate.is_relative_to(dist_dir):
+                target = candidate
+
+        if target.name in _NO_CACHE_FILES:
+            cache_control = "no-cache"
+        elif "/assets/" in f"/{full_path}":
+            # Vite fingerprints everything under assets/, so the URL
+            # changes whenever the content does.
+            cache_control = "public, max-age=31536000, immutable"
+        else:
+            cache_control = "public, max-age=3600"
+        return FileResponse(target, headers={"Cache-Control": cache_control})
+
+    logger.info("serving frontend build from %s", dist_dir)
+    return True
+
+
+if settings.serve_frontend:
+    _mount_frontend(app, settings.frontend_dist_path)
 
 

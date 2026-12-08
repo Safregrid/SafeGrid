@@ -64,12 +64,34 @@ npm run dev
 
 Frontend runs at `http://localhost:5173`.
 
+### Production (installable Android PWA)
+
+One origin serves the built frontend and the API, so Android Chrome can
+install SafeGrid to the home screen (HTTPS provides the install prompt,
+the offline service worker and GPS):
+
+```bash
+npm --prefix frontend run build   # or just use Docker, below
+cd backend && uvicorn app.main:app --host 0.0.0.0 --port 8000
+# ^ --host 0.0.0.0 reaches it from a phone on the same LAN; install/GPS/
+# offline need HTTPS though — see docs/DEPLOY.md, "Academic demo mode".
+```
+
+Reference deployment (Docker + Caddy, persistent SQLite volume; the same
+image runs on any container host) — see [DEPLOY.md](./docs/DEPLOY.md):
+
+```bash
+docker build -t safegrid:local .
+docker run --rm -p 8000:8000 -v safegrid-data:/data safegrid:local
+```
+
 ## Documentation
 
 - [ARCHITECTURE.md](./docs/ARCHITECTURE.md) — system design decisions
 - [API.md](./docs/API.md) — backend/frontend contract
 - [RISK_MODEL.md](./docs/RISK_MODEL.md) — risk thresholds and justifications *(placeholder)*
 - [OFFLINE.md](./docs/OFFLINE.md) — offline strategy *(placeholder)*
+- [DEPLOY.md](./docs/DEPLOY.md) — single-origin production deployment & Android install
 
 ## Important limitations
 

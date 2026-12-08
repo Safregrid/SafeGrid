@@ -8,6 +8,17 @@
 
 Development: `http://localhost:8000`
 
+Production: **same origin as the frontend.** FastAPI serves the built
+PWA from `frontend/dist` (setting `frontend_dist_dir` /
+`FRONTEND_DIST_DIR`, `serve_frontend` / `SERVE_FRONTEND`) and every
+endpoint below at `/api/...` — see `docs/DEPLOY.md`. When the build is
+absent the API serves alone, unchanged. The frontend calls the API
+same-origin (`/api`) by default; `VITE_API_BASE_URL` (full prefix
+including `/api`) overrides it only for split-origin builds.
+
+Paths under `/api`, plus `/health` and `/docs`, are never answered with
+the frontend shell: an unknown API path is a JSON `404`, not `index.html`.
+
 ---
 
 ## Endpoints
@@ -302,4 +313,5 @@ Responses include `is_live: false` when data is served from cached or last-known
 | 2026-10-19 | Coverage now follows the data, not the configured box: a stored cell is served even outside the current region, so one running server answers for many places. `outside_coverage` now means "no cell scored here and outside the region". **Contract change — flagged to Person 4** | Person 1 |
 | 2026-10-19 | Unscored squares are now scored **on demand** (fetch → score → store → serve) instead of answering `no_data`; new `grid_score_on_demand` setting (off in tests). Provider failure degrades to `no_data`, never a `500`. Still exactly three `reason` states | Person 1 |
 | 2026-10-21 | A **stale** square is re-scored on demand as well, instead of being served as if it were current (a rating older than the 3 h TTL is measured again). A failed refresh keeps the stale cell (`is_live: false`) rather than degrading to `no_data`; concurrent questions about one square cause a single fetch. Still exactly three `reason` states and the same response shape | Person 1 |
+| 2026-12-07 | Single-origin production serving: FastAPI serves the built frontend (`SERVE_FRONTEND`/`FRONTEND_DIST_DIR`) with `/api`, `/health`, `/docs` reserved and never falling back to the app shell; no endpoint contract changes. Frontend default stays same-origin `/api`, with `VITE_API_BASE_URL` for split-origin builds. See `docs/DEPLOY.md` | Person 1 |
 

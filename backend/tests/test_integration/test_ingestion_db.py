@@ -1,13 +1,17 @@
 import pytest
 
 from app.db import get_data_record, init_db, save_data_record
+from app.db.session import Database
 from app.ingestion.open_meteo import OpenMeteoClient
 from app.models.data import DataRecord
 
 
 @pytest.mark.asyncio
-async def test_open_meteo_data_record_persists_to_database():
-    init_db()
+@pytest.mark.integration
+async def test_open_meteo_data_record_persists_to_database(tmp_path):
+    """Live network test: fetch from Open-Meteo and round-trip through SQLite."""
+    database = Database(db_path=tmp_path / "integration.db")
+    init_db(database=database)
 
     client = OpenMeteoClient()
 
@@ -21,9 +25,9 @@ async def test_open_meteo_data_record_persists_to_database():
 
     record = records[0]
 
-    save_data_record(record)
+    save_data_record(record, database=database)
 
-    saved = get_data_record(record.id)
+    saved = get_data_record(record.id, database=database)
 
     assert saved is not None
 
