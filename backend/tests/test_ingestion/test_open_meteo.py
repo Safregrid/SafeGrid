@@ -153,6 +153,84 @@ async def test_http_error(monkeypatch):
             lon=77.5946,
         )
 
+class SequenceMockAsyncClient:
+    """Each GET returns the next queued response; records the call count."""
+
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = 0
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        pass
+
+    async def get(self, *args, **kwargs):
+        self.calls += 1
+        return self.responses.pop(0)
+
+
+def _record_sleeps(monkeypatch):
+    sleeps = []
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+
+    monkeypatch.setattr("asyncio.sleep", fake_sleep)
+    return sleeps
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_retried_then_succeeds(monkeypatch):
+    # A 429 (shared-IP rate limit on a PaaS) must not fail the request
+    # outright when the next attempt succeeds.
+    seq = SequenceMockAsyncClient(
+        [MockResponse(status_code=429), MockResponse(VALID_RESPONSE)]
+    )
+    sleeps = _record_sleeps(monkeypatch)
+    monkeypatch.setattr("httpx.AsyncClient", lambda: seq)
+
+    records = await OpenMeteoClient().fetch_precipitation(lat=12.9716, lon=77.5946)
+
+    assert len(records) == 2
+    assert seq.calls == 2
+    assert len(sleeps) == 1
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_exhausts_attempts(monkeypatch):
+    seq = SequenceMockAsyncClient(
+        [MockResponse(status_code=429)] * OpenMeteoClient.RATE_LIMIT_MAX_ATTEMPTS
+    )
+    sleeps = _record_sleeps(monkeypatch)
+    monkeypatch.setattr("httpx.AsyncClient", lambda: seq)
+
+    with pytest.raises(OpenMeteoError, match="HTTP 429"):
+        await OpenMeteoClient().fetch_precipitation(lat=12.9716, lon=77.5946)
+
+    assert seq.calls == OpenMeteoClient.RATE_LIMIT_MAX_ATTEMPTS
+    assert len(sleeps) == OpenMeteoClient.RATE_LIMIT_MAX_ATTEMPTS - 1
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_retried_on_batch_path(monkeypatch):
+    # The grid-run path shares the retry helper; a 429 there must not
+    # abort the whole regional run on the first attempt.
+    seq = SequenceMockAsyncClient(
+        [MockResponse(status_code=503), MockResponse(VALID_RESPONSE)]
+    )
+    _record_sleeps(monkeypatch)
+    monkeypatch.setattr("httpx.AsyncClient", lambda: seq)
+
+    records = await OpenMeteoClient().fetch_precipitation_many(
+        [("grid:gokak-pilot:0:0", 16.17, 74.82)]
+    )
+
+    assert len(records) == 2
+    assert seq.calls == 2
+
+
 async def test_network_error(monkeypatch):
 
     request = httpx.Request(

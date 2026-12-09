@@ -228,6 +228,15 @@ docker compose start app
   HTTP will never work; use the real domain.
 - **Grid reads stale** — check `docker compose logs app` for scheduler
   errors; confirm only one instance/worker is running.
+- **Open-Meteo HTTP 429 on a PaaS, fine from a laptop** — the free API
+  limits per IP (600/min, 5k/hour, 10k/day weighted) and Render free
+  egress IPs are shared with other tenants, so the pool's allowance can
+  be partly consumed before SafeGrid calls at all. The client retries
+  429/503 with backoff (honouring `Retry-After`) and the scheduler
+  retries a failed run after 5 minutes instead of the full interval.
+  Demo hygiene still matters: each *new* cell tapped costs one call,
+  while re-asking a scored cell costs none for its 3h TTL — present
+  from the pilot region and avoid random map taps outside it.
 - **CORS errors in a split deployment** — set `ALLOWED_ORIGINS` to the
   exact frontend origin and rebuild the frontend with
   `VITE_API_BASE_URL=<api origin>/api`.
@@ -245,4 +254,5 @@ docker compose start app
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-07 | Single-origin production deployment: FastAPI serves `frontend/dist` (API-only fallback when absent), PWA icons added, `VITE_API_BASE_URL` for split-origin builds, `SAFEGRID_DB_PATH` for volume-backed SQLite, multi-stage `Dockerfile` + Compose/Caddy reference deployment | Person 1 |
+| 2026-12-09 | Open-Meteo 429 resilience: bounded retries with backoff/`Retry-After` on 429/503 in the ingestion client and a 5-minute scheduler retry after a failed grid run, after Render deploys hit shared-egress-IP rate limits that a laptop IP never sees | Person 1 |
 | 2026-12-08 | Single-service Render free demo deployment: root `render.yaml` Blueprint (existing multi-stage `Dockerfile`, plan free, `/health` check, PWA + API same-origin, no env vars) with UptimeRobot keep-alive guidance for the shared 750h allowance (SafeGrid bot on, Hackoasis bot paused); fix `ALLOWED_ORIGINS` parsing to accept the plain/comma-separated forms `docker-compose.yml` and `backend/.env.example` already used (previously crashed `Settings()` at import) | Person 1 |

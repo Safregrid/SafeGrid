@@ -25,6 +25,13 @@ logging.basicConfig(
 logger = logging.getLogger("safegrid.grid")
 
 
+# A failed run (e.g. an Open-Meteo 429 from a shared PaaS egress IP)
+# retries on this cadence instead of sleeping the full grid interval:
+# otherwise one transient rate-limit at startup leaves every cell empty
+# until the next scheduled run, hours later.
+_GRID_FAILURE_RETRY_MINUTES = 5
+
+
 async def _grid_refresh_loop() -> None:
     """
     Keeps the regional grid fresh on a timer.
@@ -34,14 +41,17 @@ async def _grid_refresh_loop() -> None:
     must not leave every cell reading as stale until someone notices. This is
     the behaviour half of task 2 — run_grid() alone is only the capability.
     """
+    sleep_minutes = settings.grid_run_minutes
     while True:
         try:
             report = await run_grid_from_settings()
         except Exception:
+            sleep_minutes = _GRID_FAILURE_RETRY_MINUTES
             logger.exception(
-                "grid refresh failed; retrying in %s min", settings.grid_run_minutes
+                "grid refresh failed; retrying in %s min", sleep_minutes
             )
         else:
+            sleep_minutes = settings.grid_run_minutes
             log = logger.warning if not report.complete else logger.info
             log(
                 "grid refresh: %s/%s cells stored for %s (generated_at %s)",
@@ -56,7 +66,7 @@ async def _grid_refresh_loop() -> None:
                     report.cells_below_window,
                     settings.grid_window_hours,
                 )
-        await asyncio.sleep(settings.grid_run_minutes * 60)
+        await asyncio.sleep(sleep_minutes * 60)
 
 
 @asynccontextmanager

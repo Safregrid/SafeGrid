@@ -17,6 +17,8 @@ from __future__ import annotations
 class OpenMeteoError(Exception):
     """Raised when Open-Meteo data cannot be fetched or parsed."""
 
+import asyncio
+import random
 from datetime import datetime
 from typing import Any
 
@@ -54,6 +56,61 @@ class OpenMeteoClient:
     # Larger regions are split across several calls (see fetch_precipitation_many).
     MAX_LOCATIONS_PER_REQUEST = 1000
 
+    # 429 (rate limited) / 503 (overloaded) get bounded retries with backoff
+    # instead of failing the whole run at once. This matters most on shared
+    # egress IPs (e.g. Render free), where Open-Meteo applies the free-tier
+    # per-IP limits (600/min, 5k/hour, 10k/day weighted) to the NAT pool, so
+    # a limit can be exhausted by other tenants: the same code that is fine
+    # from a home IP gets 429s from a PaaS. Retrying immediately would make
+    # it worse; honour Retry-After when sent, else exponential backoff.
+    RATE_LIMIT_MAX_ATTEMPTS = 4
+    RATE_LIMIT_RETRY_STATUSES = frozenset({429, 503})
+
+    @staticmethod
+    def _retry_delay(response: Any, attempt: int) -> float:
+        headers = getattr(response, "headers", None) or {}
+        retry_after = headers.get("Retry-After") if hasattr(headers, "get") else None
+        if retry_after is not None:
+            try:
+                return min(max(float(retry_after), 0.0), 60.0) + random.uniform(0, 1)
+            except (TypeError, ValueError):
+                pass  # HTTP-date form: fall through to exponential backoff
+        return min(3.0 * (2**attempt), 30.0) + random.uniform(0, 1)
+
+    async def _get_with_retry(
+        self, params: dict[str, Any], *, timeout: float | None = None
+    ) -> httpx.Response:
+        """GET the forecast endpoint, retrying 429/503 with backoff.
+
+        Other HTTP errors and connection failures raise OpenMeteoError
+        immediately, exactly as the previous inline code did.
+        """
+        for attempt in range(self.RATE_LIMIT_MAX_ATTEMPTS):
+            try:
+                async with httpx.AsyncClient() as client:
+                    request_kwargs: dict[str, Any] = (
+                        {"timeout": timeout} if timeout is not None else {}
+                    )
+                    response = await client.get(
+                        self.BASE_URL, params=params, **request_kwargs
+                    )
+                response.raise_for_status()
+                return response
+            except httpx.RequestError as exc:
+                raise OpenMeteoError("Failed to connect to Open-Meteo") from exc
+            except httpx.HTTPStatusError as exc:
+                http_response = getattr(exc, "response", None)
+                status = http_response.status_code if http_response else 0
+                if (
+                    status not in self.RATE_LIMIT_RETRY_STATUSES
+                    or attempt == self.RATE_LIMIT_MAX_ATTEMPTS - 1
+                ):
+                    raise OpenMeteoError(
+                        f"Open-Meteo returned HTTP {status}"
+                    ) from exc
+                await asyncio.sleep(self._retry_delay(http_response, attempt))
+        raise OpenMeteoError("Open-Meteo returned HTTP 429")  # pragma: no cover
+
     async def fetch_precipitation(
         self,
         lat: float,
@@ -76,21 +133,7 @@ class OpenMeteoClient:
             "precipitation_unit": "mm",
         }
 
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.get(
-                    self.BASE_URL,
-                    params=params,
-                )
-
-            response.raise_for_status()
-
-        except httpx.RequestError as exc:
-            raise OpenMeteoError("Failed to connect to Open-Meteo") from exc
-        except httpx.HTTPStatusError as exc:
-            raise OpenMeteoError(
-                f"Open-Meteo returned HTTP {exc.response.status_code}"
-            ) from exc
+        response = await self._get_with_retry(params)
 
         try:
             data: dict[str, Any] = response.json()
@@ -183,24 +226,9 @@ class OpenMeteoClient:
         if extra_params:
             params.update(extra_params)
 
-        try:
-            async with httpx.AsyncClient() as client:
-                response = await client.get(
-                    self.BASE_URL,
-                    params=params,
-                    # A batch payload is far larger than a single point's; the
-                    # 5s default is not reliably long enough to read one.
-                    timeout=60.0,
-                )
-
-            response.raise_for_status()
-
-        except httpx.RequestError as exc:
-            raise OpenMeteoError("Failed to connect to Open-Meteo") from exc
-        except httpx.HTTPStatusError as exc:
-            raise OpenMeteoError(
-                f"Open-Meteo returned HTTP {exc.response.status_code}"
-            ) from exc
+        # A batch payload is far larger than a single point's; the 5s
+        # default is not reliably long enough to read one.
+        response = await self._get_with_retry(params, timeout=60.0)
 
         try:
             payload = response.json()
