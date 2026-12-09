@@ -224,7 +224,12 @@ export async function clearHazards() {
   await withDatabase((database) => deleteRecord(database, HAZARDS_KEY));
 }
 
-export async function saveGridCellRisk(payload, savedAt = new Date(), isLive = false) {
+export async function saveGridCellRisk(
+  payload,
+  savedAt = new Date(),
+  isLive = false,
+  coords = null,
+) {
   if (!isPlainObject(payload)) {
     throw new TypeError("saveGridCellRisk expects an object");
   }
@@ -234,6 +239,16 @@ export async function saveGridCellRisk(payload, savedAt = new Date(), isLive = f
     payload,
     savedAt: normalizeTimestamp(savedAt),
     isLive: Boolean(isLive),
+    // Request point, when known (stored by the service worker from the
+    // /api/risk URL) so the UI can restore the card after a reload with
+    // the same coordinates instead of "GPS pending". Optional: records
+    // saved before this field existed simply have no coords.
+    coords:
+      isPlainObject(coords) &&
+      Number.isFinite(coords.lat) &&
+      Number.isFinite(coords.lon)
+        ? { lat: coords.lat, lon: coords.lon }
+        : null,
   };
 
   await withDatabase((database) => writeRecord(database, record));
@@ -249,6 +264,39 @@ export async function getLastKnownGridCellRisk() {
       return null;
     }
     return record.payload;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Full stored record for the last grid-cell risk: payload plus when it
+ * was saved, whether it was live, and the request coords if known.
+ * Used by the page on boot to restore the last scored cell as CACHED
+ * after a reload. Returns null when nothing usable is stored.
+ */
+export async function getStoredGridCellRisk() {
+  if (!hasIndexedDB()) {
+    return null;
+  }
+  try {
+    const record = await withDatabase((database) =>
+      readRecord(database, GRID_CELL_KEY),
+    );
+    if (!record || !isPlainObject(record.payload)) {
+      return null;
+    }
+    return {
+      payload: record.payload,
+      savedAt: typeof record.savedAt === "string" ? record.savedAt : null,
+      isLive: Boolean(record.isLive),
+      coords:
+        isPlainObject(record.coords) &&
+        Number.isFinite(record.coords.lat) &&
+        Number.isFinite(record.coords.lon)
+          ? { lat: record.coords.lat, lon: record.coords.lon }
+          : null,
+    };
   } catch {
     return null;
   }

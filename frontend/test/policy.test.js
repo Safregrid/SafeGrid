@@ -12,6 +12,7 @@ import {
   STALE_AFTER_MS,
   isRiskPointRequest,
   markPointRiskCached,
+  hasRiskLevel,
   RISK_POINT_PATH,
   GRID_POINT_STALE_AFTER_MS,
 } from "../src/offline/policy.js";
@@ -182,6 +183,15 @@ test("markPointRiskCached stamps is_live false and cached_at without mutating", 
   assert.equal(marked.risk_level, "HIGH");
   assert.equal(input.is_live, true);
   assert.equal("cached_at" in input, false);
+});
+
+test("hasRiskLevel accepts scored answers only", () => {
+  assert.equal(hasRiskLevel({ risk_level: "LOW" }), true);
+  assert.equal(hasRiskLevel({ risk_level: null, reason: "no_data" }), false);
+  assert.equal(hasRiskLevel({ risk_level: null, reason: "outside_coverage" }), false);
+  assert.equal(hasRiskLevel({}), false);
+  assert.equal(hasRiskLevel(null), false);
+  assert.equal(hasRiskLevel([1, 2]), false);
 });
 
 test("markPointRiskCached passes through non-object values untouched", () => {

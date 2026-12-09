@@ -33,6 +33,7 @@ import {
   markHazardsCached,
   isRiskPointRequest,
   markPointRiskCached,
+  hasRiskLevel,
 } from "./offline/policy.js";
 
 const SW_VERSION = "offline-v6";
@@ -152,7 +153,16 @@ async function handleRiskPoint(request) {
     if (response.ok) {
       try {
         const payload = await response.clone().json();
-        await saveGridCellRisk(payload, new Date(), true);
+        // Cache ONLY scored answers: an empty no_data/outside_coverage
+        // 200 must not overwrite the last real cell (see hasRiskLevel).
+        if (hasRiskLevel(payload)) {
+          const url = new URL(request.url);
+          const lat = Number(url.searchParams.get("lat"));
+          const lon = Number(url.searchParams.get("lon"));
+          const coords =
+            Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+          await saveGridCellRisk(payload, new Date(), true, coords);
+        }
       } catch {
         // Non-JSON or unreadable body: keep the live response, cache nothing.
       }
@@ -163,7 +173,10 @@ async function handleRiskPoint(request) {
       getLastKnownGridCellRisk(),
       getGridCellRiskAge(),
     ]);
-    if (payload) {
+    // Records saved before the scored-only guard may hold an unscored
+    // answer; serving it would show NOT SCORED instead of no-cache. Only
+    // real scores are served offline.
+    if (payload && hasRiskLevel(payload)) {
       const cachedAt = age.timestamp ? age.timestamp.toISOString() : null;
       return new Response(JSON.stringify(markPointRiskCached(payload, cachedAt)), {
         status: 200,

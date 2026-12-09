@@ -85,6 +85,22 @@ export function isRiskPointRequest(url, method = "GET") {
   }
 }
 
+/**
+ * True only for a SCORED point-risk answer. `no_data` /
+ * `outside_coverage` answers carry `risk_level: null` and must never
+ * overwrite the last scored cell in the offline cache: on a flaky
+ * backend one empty 200 used to poison the cache, after which an
+ * offline refresh correctly-but-uselessly served "no score".
+ */
+export function hasRiskLevel(payload) {
+  return Boolean(
+    payload &&
+      typeof payload === "object" &&
+      !Array.isArray(payload) &&
+      payload.risk_level,
+  );
+}
+
 export function markPointRiskCached(payload, cachedAt) {
   if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
     return payload;

@@ -15,6 +15,7 @@ import {
   HAZARDS_STORE_KEY,
   saveGridCellRisk,
   getLastKnownGridCellRisk,
+  getStoredGridCellRisk,
   getGridCellRiskAge,
   clearGridCellRisk,
   GRID_CELL_STORE_KEY,
@@ -307,6 +308,23 @@ test("grid-cell lookup is stored independently from hazards and zones", async ()
   await saveGridCellRisk(sampleGridCell());
   assert.equal(await getLastKnownHazards(), null);
   assert.equal(await getLastKnownRiskZones(), null);
+});
+
+test("getStoredGridCellRisk returns payload, stamp and coords", async () => {
+  const savedAt = new Date("2026-06-06T06:06:06.000Z");
+  await saveGridCellRisk(sampleGridCell(), savedAt, true, { lat: 12.91, lon: 77.56 });
+  const stored = await getStoredGridCellRisk();
+  assert.deepEqual(stored.payload, sampleGridCell());
+  assert.equal(stored.savedAt, savedAt.toISOString());
+  assert.equal(stored.isLive, true);
+  assert.deepEqual(stored.coords, { lat: 12.91, lon: 77.56 });
+});
+
+test("getStoredGridCellRisk tolerates records saved without coords", async () => {
+  await saveGridCellRisk(sampleGridCell());
+  const stored = await getStoredGridCellRisk();
+  assert.deepEqual(stored.payload, sampleGridCell());
+  assert.equal(stored.coords, null);
 });
 
 test("saveGridCellRisk rejects non-object payloads", async () => {

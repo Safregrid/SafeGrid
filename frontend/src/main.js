@@ -22,6 +22,8 @@ import {
   flyToPoint,
 } from './map/index.js';
 import { fetchHazards, fetchRiskZones, fetchRiskAtPoint } from './api/client.js';
+import { getStoredGridCellRisk } from './offline/storage.js';
+import { hasRiskLevel, markPointRiskCached } from './offline/policy.js';
 
 const SW_REGISTRATION_ENABLED = true;
 
@@ -492,7 +494,13 @@ function renderMapPanel(key, copy) {
 /* -------------------------------------------------------------------------- */
 
 function applyPayload(payload, lat, lon) {
-  state.coords = { lat, lon };
+  // Restoring a cached cell may have no known request point (records
+  // saved before coords were stored): keep coords unset rather than
+  // inventing NaN coordinates for the GPS readouts.
+  state.coords =
+    lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon)
+      ? { lat, lon }
+      : state.coords;
   state.payloadRiskLevel =
     typeof payload.risk_level === 'string' ? payload.risk_level.toUpperCase() : null;
   state.zone = state.payloadRiskLevel || 'UNKNOWN';
@@ -912,6 +920,26 @@ function initGuidelines() {
 /* Boot                                                                       */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * Restore the last SCORED cell from IndexedDB as CACHED on load, so a
+ * refresh (online or offline) keeps showing the last known risk instead
+ * of resetting to UNKNOWN until the next tap. Best-effort: any failure
+ * leaves the normal tap-to-detect flow untouched.
+ */
+async function restoreCachedRisk() {
+  try {
+    const stored = await getStoredGridCellRisk();
+    if (!stored || !hasRiskLevel(stored.payload)) {
+      return;
+    }
+    const cached = markPointRiskCached(stored.payload, stored.savedAt);
+    applyPayload(cached, stored.coords?.lat ?? null, stored.coords?.lon ?? null);
+    render();
+  } catch {
+    // Cache restore is best-effort only.
+  }
+}
+
 function boot() {
   // Ask the browser to treat this origin's storage (Cache Storage shell +
   // IndexedDB snapshots) as persistent: without it Chrome *may* evict
@@ -1027,6 +1055,8 @@ function boot() {
     setHidden($('map-offline-notice'), false);
     render();
   });
+
+  void restoreCachedRisk();
 
   switchView('home');
   render();
