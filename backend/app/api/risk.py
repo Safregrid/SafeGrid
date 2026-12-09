@@ -140,7 +140,13 @@ def _not_scored(in_coverage: bool, reason: str) -> dict:
     }
 
 
-async def _score_now(spec: GridSpec, latitude: float, longitude: float) -> dict | None:
+async def _score_now(
+    spec: GridSpec,
+    latitude: float,
+    longitude: float,
+    *,
+    max_attempts: int | None = None,
+) -> dict | None:
     """
     Score one square now: the first time anybody asks about it, or again when
     what we hold has aged out.
@@ -151,7 +157,9 @@ async def _score_now(spec: GridSpec, latitude: float, longitude: float) -> dict 
     and a square we already hold a rating for keeps that rating, marked stale.
     """
     try:
-        return await score_cell_on_demand(spec, latitude, longitude)
+        return await score_cell_on_demand(
+            spec, latitude, longitude, max_attempts=max_attempts
+        )
     except Exception:
         logger.exception(
             "on-demand scoring failed for (%s, %s)", latitude, longitude
@@ -193,7 +201,16 @@ async def _refresh_cell(
             if not _needs_scoring(current):
                 return current
 
-            scored = await _score_now(spec, latitude, longitude)
+            # Fail fast when a stale cell exists to fall back on: one fetch
+            # attempt, then serve the stale rating. Full retries here made
+            # a single tap hang ~3 minutes on a rate-limited shared IP
+            # (3 x 60s Retry-After) before the fallback anyway.
+            scored = await _score_now(
+                spec,
+                latitude,
+                longitude,
+                max_attempts=1 if current is not None else None,
+            )
             if scored is not None:
                 return scored
 

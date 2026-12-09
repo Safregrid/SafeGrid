@@ -72,20 +72,30 @@ class OpenMeteoClient:
         retry_after = headers.get("Retry-After") if hasattr(headers, "get") else None
         if retry_after is not None:
             try:
-                return min(max(float(retry_after), 0.0), 60.0) + random.uniform(0, 1)
+                # Cap well below Open-Meteo's 60s: this runs inside user
+                # requests too, and the scheduler/grid retries on its own
+                # cadence. A 60s cap made one tap hang 182s on Render.
+                return min(max(float(retry_after), 0.0), 15.0) + random.uniform(0, 1)
             except (TypeError, ValueError):
                 pass  # HTTP-date form: fall through to exponential backoff
         return min(3.0 * (2**attempt), 30.0) + random.uniform(0, 1)
 
     async def _get_with_retry(
-        self, params: dict[str, Any], *, timeout: float | None = None
+        self,
+        params: dict[str, Any],
+        *,
+        timeout: float | None = None,
+        max_attempts: int | None = None,
     ) -> httpx.Response:
         """GET the forecast endpoint, retrying 429/503 with backoff.
 
         Other HTTP errors and connection failures raise OpenMeteoError
         immediately, exactly as the previous inline code did.
+        `max_attempts=1` fails fast — used when the caller already holds a
+        stale cell to fall back on, so a tap never waits out retries.
         """
-        for attempt in range(self.RATE_LIMIT_MAX_ATTEMPTS):
+        attempts = max_attempts or self.RATE_LIMIT_MAX_ATTEMPTS
+        for attempt in range(attempts):
             try:
                 async with httpx.AsyncClient() as client:
                     request_kwargs: dict[str, Any] = (
@@ -103,7 +113,7 @@ class OpenMeteoClient:
                 status = http_response.status_code if http_response else 0
                 if (
                     status not in self.RATE_LIMIT_RETRY_STATUSES
-                    or attempt == self.RATE_LIMIT_MAX_ATTEMPTS - 1
+                    or attempt == attempts - 1
                 ):
                     raise OpenMeteoError(
                         f"Open-Meteo returned HTTP {status}"
@@ -154,6 +164,7 @@ class OpenMeteoClient:
         coords: list[tuple[str, float, float]],
         *,
         forecast_days: int | None = None,
+        max_attempts: int | None = None,
     ) -> list[DataRecord]:
         """
         Batch fetch for a grid run: one region, many cell centres.
@@ -186,7 +197,11 @@ class OpenMeteoClient:
         records: list[DataRecord] = []
         for start in range(0, len(coords), self.MAX_LOCATIONS_PER_REQUEST):
             chunk = coords[start : start + self.MAX_LOCATIONS_PER_REQUEST]
-            records.extend(await self._fetch_chunk(chunk, forecast_days=forecast_days))
+            records.extend(
+                await self._fetch_chunk(
+                    chunk, forecast_days=forecast_days, max_attempts=max_attempts
+                )
+            )
 
         return records
 
@@ -196,6 +211,7 @@ class OpenMeteoClient:
         *,
         forecast_days: int | None = None,
         extra_params: dict[str, Any] | None = None,
+        max_attempts: int | None = None,
     ) -> list[DataRecord]:
         """
         One batched Open-Meteo call covering up to MAX_LOCATIONS_PER_REQUEST cells.
@@ -228,7 +244,9 @@ class OpenMeteoClient:
 
         # A batch payload is far larger than a single point's; the 5s
         # default is not reliably long enough to read one.
-        response = await self._get_with_retry(params, timeout=60.0)
+        response = await self._get_with_retry(
+            params, timeout=60.0, max_attempts=max_attempts
+        )
 
         try:
             payload = response.json()

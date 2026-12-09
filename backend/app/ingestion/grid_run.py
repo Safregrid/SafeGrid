@@ -222,6 +222,7 @@ async def score_cell_on_demand(
     *,
     window_hours: int = DEFAULT_WINDOW_HOURS,
     forecast_days: int | None = None,
+    max_attempts: int | None = None,
     client: OpenMeteoClient | None = None,
     database: Database = db,
 ) -> dict | None:
@@ -247,6 +248,7 @@ async def score_cell_on_demand(
     records = await fetcher.fetch_precipitation_many(
         [(cell.cell_id, cell.center[0], cell.center[1])],
         forecast_days=forecast_days,
+        max_attempts=max_attempts,
     )
 
     forecasts = group_into_cell_forecasts(records)

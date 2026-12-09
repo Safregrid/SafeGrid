@@ -39,7 +39,7 @@ class FakeClient:
         self.omit_amount = omit_amount
         self.last_forecast_days: int | None = None
 
-    async def fetch_precipitation_many(self, coords, *, forecast_days=None):
+    async def fetch_precipitation_many(self, coords, *, forecast_days=None, **kwargs):
         self.last_forecast_days = forecast_days
         records: list[DataRecord] = []
 
@@ -288,7 +288,7 @@ async def test_on_demand_samples_the_cell_centre_not_the_asked_point():
             super().__init__()
             self.coords = None
 
-        async def fetch_precipitation_many(self, coords, *, forecast_days=None):
+        async def fetch_precipitation_many(self, coords, *, forecast_days=None, **kwargs):
             self.coords = coords
             return await super().fetch_precipitation_many(
                 coords, forecast_days=forecast_days

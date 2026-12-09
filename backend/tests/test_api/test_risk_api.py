@@ -203,7 +203,7 @@ def test_an_unscored_point_is_scored_then_remembered(
     monkeypatch.setattr(settings, "grid_score_on_demand", True)
     calls: list[tuple[float, float]] = []
 
-    async def fake_score(spec, latitude, longitude):
+    async def fake_score(spec, latitude, longitude, **kwargs):
         calls.append((latitude, longitude))
         _score_and_store(latitude, longitude, grid_db)
         return _get_grid_cell(cell_id_at(spec, latitude, longitude), database=grid_db)
@@ -244,7 +244,7 @@ def test_on_demand_failure_degrades_to_no_data_not_a_500(
     """A weather API outage must not turn a lookup into a server error."""
     monkeypatch.setattr(settings, "grid_score_on_demand", True)
 
-    async def boom(spec, latitude, longitude):
+    async def boom(spec, latitude, longitude, **kwargs):
         raise RuntimeError("weather API down")
 
     monkeypatch.setattr(risk_api, "score_cell_on_demand", boom)
@@ -276,7 +276,7 @@ def test_a_stale_cell_is_rescored_and_the_fresh_answer_is_served(
 
     calls: list[tuple[float, float]] = []
 
-    async def fake_score(spec, latitude, longitude):
+    async def fake_score(spec, latitude, longitude, **kwargs):
         calls.append((latitude, longitude))
         _score_and_store(latitude, longitude, grid_db)
         return _get_grid_cell(cell_id_at(spec, latitude, longitude), database=grid_db)
@@ -310,7 +310,7 @@ def test_a_failed_refresh_keeps_the_stale_rating_rather_than_no_data(
 
     calls: list[tuple[float, float]] = []
 
-    async def boom(spec, latitude, longitude):
+    async def boom(spec, latitude, longitude, **kwargs):
         calls.append((latitude, longitude))
         raise RuntimeError("weather API down")
 
@@ -343,7 +343,7 @@ async def test_simultaneous_questions_about_one_square_cause_one_fetch(
     monkeypatch.setattr(settings, "grid_score_on_demand", True)
     calls: list[tuple[float, float]] = []
 
-    async def slow_score(spec, latitude, longitude):
+    async def slow_score(spec, latitude, longitude, **kwargs):
         calls.append((latitude, longitude))
         await asyncio.sleep(0.05)  # the window a real provider call occupies
         _score_and_store(latitude, longitude, grid_db)

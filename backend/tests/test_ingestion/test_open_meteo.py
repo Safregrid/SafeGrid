@@ -231,6 +231,34 @@ async def test_rate_limit_retried_on_batch_path(monkeypatch):
     assert seq.calls == 2
 
 
+@pytest.mark.asyncio
+async def test_max_attempts_one_fails_fast(monkeypatch):
+    # Stale-cell refresh passes max_attempts=1: a 429 must surface at once
+    # so the caller can fall back to the stored cell instead of waiting
+    # out minutes of Retry-After sleeps.
+    seq = SequenceMockAsyncClient(
+        [MockResponse(status_code=429), MockResponse(VALID_RESPONSE)]
+    )
+    sleeps = _record_sleeps(monkeypatch)
+    monkeypatch.setattr("httpx.AsyncClient", lambda: seq)
+
+    with pytest.raises(OpenMeteoError, match="HTTP 429"):
+        await OpenMeteoClient().fetch_precipitation_many(
+            [("grid:gokak-pilot:0:0", 16.17, 74.82)], max_attempts=1
+        )
+
+    assert seq.calls == 1
+    assert sleeps == []
+
+
+def test_retry_after_delay_is_capped():
+    class _Response:
+        headers = {"Retry-After": "120"}
+
+    delay = OpenMeteoClient._retry_delay(_Response(), attempt=0)
+    assert 15.0 <= delay <= 16.0
+
+
 async def test_network_error(monkeypatch):
 
     request = httpx.Request(
