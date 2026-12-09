@@ -27,3 +27,11 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
+    envVars:
+      # Demo only: load the committed real snapshot (Gokak pilot + demo
+      # venue grid) into the empty ephemeral DB at startup, so taps
+      # answer anywhere in those regions even while Open-Meteo 429s
+      # this shared egress IP. Original timestamps preserved (honest
+      # LIVE/CACHED labelling); live fetches overwrite seeded cells.
+      - key: DEMO_SEED_ENABLED
+        value: "true"

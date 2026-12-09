@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from app.core.config import settings
 from app.db import init_db
-from app.ingestion.grid_run import run_grid_from_settings
+from app.ingestion.grid_run import load_demo_seed, run_grid_from_settings
 
 logging.basicConfig(
     level=settings.log_level, format="%(levelname)s %(name)s: %(message)s"
@@ -74,6 +74,11 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
     # init_db() belongs here: nothing else created the tables, so a fresh
     # clone (or CI) failed on "no such table" until someone ran a test.
     init_db()
+
+    if settings.demo_seed_enabled:
+        seeded = load_demo_seed()
+        if seeded:
+            logger.info("demo seed: loaded %s cells into empty DB", seeded)
 
     task: asyncio.Task[None] | None = None
     if settings.grid_scheduler_enabled:

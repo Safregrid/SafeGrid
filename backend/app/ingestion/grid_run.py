@@ -31,11 +31,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Iterable
 
 from app.core.config import settings
-from app.db import Database, db, get_grid_cell, save_grid_snapshot
+from app.db import Database, db, get_grid_cell, list_grid_cells, save_grid_snapshot
 from app.ingestion.open_meteo import OpenMeteoClient, split_grid_record_id
 from app.ingestion.region import region_around
 from app.models.data import DataRecord
@@ -258,6 +260,44 @@ async def score_cell_on_demand(
         database=database,
     )
     return get_grid_cell(cell.cell_id, database=database)
+
+
+def load_demo_seed(
+    database: Database = db, *, seed_path: Path | None = None
+) -> int:
+    """
+    Load the committed demo snapshot into an EMPTY grid_cells table.
+
+    Exists for free-tier PaaS deploys whose shared egress IP gets
+    Open-Meteo 429s and whose ephemeral filesystem wipes the DB on every
+    spin-down: the seed (real cells scored by this same pipeline from an
+    unthrottled IP — see docs/DEPLOY.md) guarantees the demo answers
+    anywhere in the seeded regions, with the original `generated_at`
+    stamps preserved so LIVE/CACHED labelling stays honest. A stale
+    seeded cell still triggers a live refresh attempt on tap and is
+    served as-is (marked not-live) if that fails. No-op when disabled,
+    when the file is missing, or when any cells are already stored —
+    live data always wins over the seed.
+    """
+    if not settings.demo_seed_enabled:
+        return 0
+    path = seed_path or Path(__file__).with_name("demo_seed.json")
+    if not path.is_file():
+        return 0
+    if list_grid_cells(limit=1, database=database):
+        return 0
+
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    by_stamp: dict[str, list[dict]] = {}
+    for row in rows:
+        by_stamp.setdefault(str(row.get("generated_at") or ""), []).append(row)
+
+    written = 0
+    for stamp, group in by_stamp.items():
+        written += save_grid_snapshot(
+            group, generated_at=stamp or None, database=database
+        )
+    return written
 
 
 def spec_from_settings() -> GridSpec:

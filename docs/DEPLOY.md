@@ -182,7 +182,15 @@ the bot on for the demo window. The SQLite file (`/data/safegrid.db` in
 the image) lives on the ephemeral filesystem and is wiped on
 spin-down/restart/redeploy — the startup grid refresh and on-demand
 scoring in `GET /api/risk` rebuild what a session needs, but no history
-persists between sleeps.
+persists between sleeps. To make the demo answer anywhere in the pilot
+and venue areas even while Open-Meteo 429s the shared egress IP,
+`render.yaml` sets `DEMO_SEED_ENABLED=true`: at startup the committed
+`backend/app/ingestion/demo_seed.json` (real cells scored by the normal
+pipeline from an unthrottled IP, original timestamps preserved) loads
+into the empty DB only. Regenerate it on the demo morning with
+`backend/scripts/generate_demo_seed.py` so cells are inside their 3h
+live window; stale seeded cells serve honestly as CACHED and a tap
+still tries a live refresh first.
 
 ## Updating
 

@@ -111,5 +111,12 @@ class Settings(BaseSettings):
     # rate-limit this first — see docs/API.md.
     grid_score_on_demand: bool = True
 
+    # Demo-only seeded snapshot (app/ingestion/demo_seed.json): real scored
+    # cells fetched from a non-rate-limited IP, loaded at startup ONLY into
+    # an empty DB (e.g. Render free, whose filesystem wipe leaves no grid).
+    # Original generated_at stamps are preserved, so staleness stays honest
+    # in the UI. Off by default; the Render demo deployment sets it true.
+    demo_seed_enabled: bool = False
+
 
 settings = Settings()
